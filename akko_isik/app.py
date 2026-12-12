@@ -108,10 +108,23 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.update({"sim_on": False, "enabled": False})),
               (400, lambda: shot("05_durduruldu.png")),
               (10, lambda: app.quit())]
-    t = 0
-    for delay, fn in steps:
-        t += delay
-        QTimer.singleShot(t, fn)
+    # Adımlar sırayla zincirlenir: uzun tek atımlık zamanlayıcılar kaba (±%5) olduğundan
+    # hepsini baştan kurmak sıralarını karıştırıyordu.
+    def run(i):
+        if i >= len(steps):
+            return
+        delay, fn = steps[i]
+
+        def fire():
+            try:
+                fn()
+            except Exception:
+                with open(os.path.join(out, "hata.txt"), "a", encoding="utf-8") as f:
+                    f.write(traceback.format_exc())
+            run(i + 1)
+        QTimer.singleShot(delay, Qt.PreciseTimer, fire)
+
+    run(0)
 
 
 def main(argv=None):

@@ -66,15 +66,27 @@ class KeyboardView(QWidget):
         x, y = ox + key["x"] * u, oy + key["r"] * u
         path = QPainterPath()
         if key["shape"] == "iso_enter":
+            # Tek parça L şekli: üst kısım geniş, alt kısım daha dar ve sağa yaslı
             e = L.ISO_ENTER
-            top = QRectF(ox + e["top_x"] * u + inset_l, y + inset_t,
-                         e["top_w"] * u - inset_l - inset_r, u - inset_t + radius)
-            bot = QRectF(ox + e["bottom_x"] * u + inset_l, y + u - radius,
-                         e["bottom_w"] * u - inset_l - inset_r, u + radius - inset_b)
-            p1, p2 = QPainterPath(), QPainterPath()
-            p1.addRoundedRect(top, radius, radius)
-            p2.addRoundedRect(bot, radius, radius)
-            return p1.united(p2).simplified()
+            tx, tw, bx = ox + e["top_x"] * u, e["top_w"] * u, ox + e["bottom_x"] * u
+            left, right = tx + inset_l, tx + tw - inset_r
+            top, bottom = y + inset_t, y + 2 * u - inset_b
+            step_y, inner_x = y + u - inset_b, bx + inset_l
+            path.moveTo(left + radius, top)
+            path.lineTo(right - radius, top)
+            path.quadTo(right, top, right, top + radius)
+            path.lineTo(right, bottom - radius)
+            path.quadTo(right, bottom, right - radius, bottom)
+            path.lineTo(inner_x + radius, bottom)
+            path.quadTo(inner_x, bottom, inner_x, bottom - radius)
+            path.lineTo(inner_x, step_y + radius)
+            path.quadTo(inner_x, step_y, inner_x - radius, step_y)
+            path.lineTo(left + radius, step_y)
+            path.quadTo(left, step_y, left, step_y - radius)
+            path.lineTo(left, top + radius)
+            path.quadTo(left, top, left + radius, top)
+            path.closeSubpath()
+            return path
         r = QRectF(x + inset_l, y + inset_t, key["w"] * u - inset_l - inset_r, u - inset_t - inset_b)
         path.addRoundedRect(r, radius, radius)
         return path

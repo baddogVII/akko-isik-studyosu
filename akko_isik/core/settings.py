@@ -9,17 +9,19 @@ import json
 import os
 
 from .. import APP_NAME
-from .effects import AMBIENT_KEYS, EFFECT_KEYS
+from .effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_KEYS
 from .protocol import parse_hex
 
 CYCLE = "dongu"
 SIM_KEYS = ("effect", "per", "colors")                 # simülasyonda denenen ayarlar
 EFFECT_DEFAULT = {"speed": 1.0, "intensity": 1.0}
 LIMITS = {"speed": (0.3, 2.5), "intensity": (0.4, 1.5)}
-DEFAULT_COLORS = {"gokkusagi": CYCLE, "ates": "#ff4a1c", "okyanus": "#2f7bff", "yagmur": "#59b8ff"}
+DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff",
+                  "yagmur": "#59b8ff"}
+SCHEMA = 2              # ayar dosyası biçimi: 1 = 0.0.1a, (yok) = 0.0.2a, 2 = 0.0.3a
 
 DEFAULTS = {
-    "effect": "gokkusagi", "enabled": True,
+    "schema": SCHEMA, "effect": "gokkusagi", "enabled": True,
     "idle_on": False, "idle_min": 5, "idle_effect": "ates", "sim_on": False,
     "auto_update": True,
     "per": {},
@@ -49,6 +51,9 @@ def _clean_per(d):
                 item[name] = round(max(lo, min(hi, float(cfg[name]))), 2)
             except (KeyError, TypeError, ValueError):
                 item[name] = EFFECT_DEFAULT[name]
+        anims = [a for a, _ in EFFECT_ANIMS.get(k, [])]
+        if cfg.get("anim") in anims[1:]:            # varsayılan (ilk) animasyon kaydedilmez
+            item["anim"] = cfg["anim"]
         if item != EFFECT_DEFAULT:
             out[k] = item
     return out
@@ -83,8 +88,11 @@ def clean(d, base=None):
 
 
 def effect_cfg(s, key):
-    """Bir efektin hız ve yoğunluğu (ayarlanmamışsa varsayılan)."""
+    """Bir efektin hız, yoğunluk ve animasyonu (ayarlanmamışsa varsayılan)."""
     cfg = dict(EFFECT_DEFAULT)
+    anims = EFFECT_ANIMS.get(key) or []
+    if anims:
+        cfg["anim"] = anims[0][0]
     cfg.update((s.get("per") or {}).get(key, {}))
     return cfg
 
@@ -107,8 +115,14 @@ def load(path):
     except (OSError, ValueError):
         return defaults()
     s = clean(raw)
-    if isinstance(raw, dict) and "per" not in raw:          # 0.0.1a ayar dosyası
-        s["colors"].setdefault("gokkusagi", CYCLE)
+    old = raw.get("schema", 1) if isinstance(raw, dict) else SCHEMA
+    if old < SCHEMA:
+        # 0.0.3a: renk döngüsü ayrı efekt oldu; Gökkuşağı klavyenin kendi renklerini kullanır
+        if s["colors"].get("gokkusagi") == CYCLE:
+            del s["colors"]["gokkusagi"]
+        for k, v in DEFAULT_COLORS.items():
+            s["colors"].setdefault(k, v)
+        s["schema"] = SCHEMA
     return s
 
 

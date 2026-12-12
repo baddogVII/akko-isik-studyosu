@@ -46,6 +46,13 @@ QFrame#effect QLabel#effName {{ font-family: "{DISPLAY_FONT}"; font-size: 11pt; 
 QFrame#effect[selected="true"] QLabel#effName {{ color: {ROSE}; }}
 QFrame#effect QLabel#effDesc {{ color: {MUTED}; font-size: 9pt; }}
 
+QTabWidget::pane {{ border: none; }}
+QTabBar {{ qproperty-drawBase: 0; }}
+QTabBar::tab {{ background: transparent; color: {MUTED}; padding: 6px 2px 8px 2px; margin-right: 26px;
+                border: none; border-bottom: 2px solid transparent;
+                font-family: "{DISPLAY_FONT}"; font-size: 12pt; font-weight: 600; }}
+QTabBar::tab:hover {{ color: {TEXT}; }}
+QTabBar::tab:selected {{ color: {TEXT}; border-bottom-color: {ROSE}; }}
 QFrame#simbar {{ background: {PLATE}; border-left: 3px solid {GOLD}; border-top-right-radius: 10px;
                  border-bottom-right-radius: 10px; }}
 QFrame#settings {{ border: none; border-left: 1px solid {LINE}; }}

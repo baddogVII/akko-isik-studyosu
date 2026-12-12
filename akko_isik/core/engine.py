@@ -33,11 +33,16 @@ class Lane:
             self.effects[key].reset()
             self.current = key
         eff = self.effects[key]
+        eff.cfg = cfg
         self.vt += dt * cfg["speed"]
         for col, down in events:
             (eff.press if down else eff.release)(col, self.vt)
         raw = eff.frame(self.vt, dt * cfg["speed"])
         return [max(0, min(MAXLV, int(round(v * cfg["intensity"])))) for v in raw]
+
+    def override(self):
+        """Etkin efekt geçici bir renk istiyorsa onu döndürür."""
+        return self.effects[self.current].color_override(self.vt) if self.current else None
 
 
 class Engine(threading.Thread):
@@ -89,7 +94,7 @@ class Engine(threading.Thread):
                 self.idle_active = idle
                 self.active_effect = key
                 cols = self.kb_lane.step(key, S.effect_cfg(s, key), dt, events)
-                kb_hex = s.get("colors", {}).get(key)
+                kb_hex = self.kb_lane.override() or s.get("colors", {}).get(key)
                 want = color_mode(kb_hex)
                 if self.kb is not None and want != self.kb.color:
                     self.kb.set_color(want)
@@ -97,7 +102,7 @@ class Engine(threading.Thread):
                 if s.get("sim_on"):
                     self.preview = self.sim_lane.step(sim["effect"], S.effect_cfg(sim, sim["effect"]), dt, events)
                     self.preview_effect = sim["effect"]
-                    self.color_hex = sim.get("colors", {}).get(sim["effect"])
+                    self.color_hex = self.sim_lane.override() or sim.get("colors", {}).get(sim["effect"])
                 else:
                     self.sim_lane.current = None
                     self.preview = cols

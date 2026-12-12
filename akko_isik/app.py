@@ -97,23 +97,24 @@ def _screenshots(app, win, ctrl, out):
     def kb_shot(name):
         win.kb.grab().save(os.path.join(out, name))
 
-    steps += [(900, lambda: shot("00_gokkusagi_varsayilan.png")),
+    steps += [(900, lambda: shot("00_gokkusagi_kayan.png")),
+              (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
+              (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),
+              (10, lambda: ctrl.update({"effect": "sarj"})),
+              (300, lambda: ctrl.key_event(5, True)), (2650, lambda: shot("03_sarj_tasma_kirmizi.png")),
+              (10, lambda: ctrl.key_event(5, False)),
               (10, lambda: ctrl.update({"effect": "dalga"})),
               (700, lambda: ctrl.key_event(4, True)), (60, lambda: ctrl.key_event(4, False)),
-              (140, lambda: shot("01_dalga.png")),
-              (10, lambda: ctrl.update({"effect": "ates"})),
-              (10, lambda: ctrl.change({"per": {"ates": {"speed": 1.8, "intensity": 0.6}}})),
-              (1200, lambda: shot("02_ates_hizli_yogunluk60.png")),
-              (10, lambda: ctrl.update({"effect": "okyanus", "colors": {}})),
-              (1500, lambda: kb_shot("03_klavye_okyanus_gokkusagi.png")),
+              (140, lambda: shot("04_dalga.png")),
               (10, lambda: ctrl.update({"sim_on": True})),
               (10, lambda: ctrl.change({"effect": "bloklar", "colors": {"bloklar": "#9b5cff"}})),
-              (2500, lambda: shot("04_simulasyon.png")),
+              (2500, lambda: shot("05_simulasyon.png")),
               (10, lambda: ctrl.update({"sim_on": False})),
-              (10, lambda: ctrl.reset_all()),
-              (800, lambda: shot("05_tumu_varsayilan.png")),
+              (10, lambda: win.tabs.setCurrentIndex(1)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
+              (10, lambda: win.tabs.setCurrentIndex(0)),
+              (10, lambda: ctrl.reset_all()), (800, lambda: shot("07_tumu_varsayilan.png")),
               (10, lambda: ctrl.update({"enabled": False})),
-              (400, lambda: shot("06_durduruldu.png")),
+              (400, lambda: shot("08_durduruldu.png")),
               (10, lambda: app.quit())]
     # Adımlar sırayla zincirlenir: uzun tek atımlık zamanlayıcılar kaba (±%5) olduğundan
     # hepsini baştan kurmak sıralarını karıştırıyordu.

@@ -6,11 +6,11 @@ from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout,
                                QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox,
-                               QVBoxLayout, QWidget, QCheckBox, QMessageBox)
+                               QTabWidget, QVBoxLayout, QWidget, QCheckBox, QMessageBox)
 
 from .. import APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL, __version__
 from ..core import updater
-from ..core.effects import AMBIENT_KEYS, EFFECT_NAMES, EFFECTS
+from ..core.effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_NAMES, EFFECTS
 from ..core.settings import CYCLE
 from . import theme
 from .keyboard_view import KeyboardView
@@ -216,6 +216,27 @@ class MainWindow(QMainWindow):
         head.addWidget(self.power)
         root.addLayout(head)
 
+        # Sekmeler: Efektler (klavye, efekt listesi, efekt ayarları) ve Ayarlar (genel, güncelleme)
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        effects_page = QWidget()
+        el = QVBoxLayout(effects_page)
+        el.setContentsMargins(0, 14, 0, 0)
+        el.setSpacing(14)
+        general_page = QWidget()
+        gwrap = QHBoxLayout(general_page)
+        gwrap.setContentsMargins(0, 18, 0, 0)
+        gcol = QWidget()
+        gcol.setMaximumWidth(560)
+        gl = QVBoxLayout(gcol)
+        gl.setContentsMargins(0, 0, 0, 0)
+        gl.setSpacing(8)
+        gwrap.addWidget(gcol, 1, Qt.AlignTop)
+        gwrap.addStretch(0)
+        self.tabs.addTab(effects_page, "Efektler")
+        self.tabs.addTab(general_page, "Ayarlar")
+        root.addWidget(self.tabs)
+
         # Simülasyon çubuğu
         self.simbar = QFrame()
         self.simbar.setObjectName("simbar")
@@ -231,14 +252,14 @@ class MainWindow(QMainWindow):
         self.btn_apply.clicked.connect(self.c.apply_sim)
         sb.addWidget(self.btn_reset)
         sb.addWidget(self.btn_apply)
-        root.addWidget(self.simbar)
+        el.addWidget(self.simbar)
 
         # Klavye
         self.kb = KeyboardView()
         self.kb.pressed.connect(self.c.key_event)
-        root.addWidget(self.kb)
+        el.addWidget(self.kb)
         self.hint = _small("", "hint")
-        root.addWidget(self.hint)
+        el.addWidget(self.hint)
 
         # Alt bölüm
         lower = QHBoxLayout()
@@ -275,6 +296,11 @@ class MainWindow(QMainWindow):
         self.color_for = _small("Bu ayarlar yalnızca bu efekt için geçerli.")
         sl.addWidget(self.color_for)
         sl.addSpacing(4)
+        self.anim_label = QLabel("Animasyon")
+        sl.addWidget(self.anim_label)
+        self.anim_box = QComboBox()
+        self.anim_box.currentIndexChanged.connect(self._anim_changed)
+        sl.addWidget(self.anim_box)
 
         sl.addWidget(QLabel("Renk"))
         pills = QHBoxLayout()
@@ -333,12 +359,13 @@ class MainWindow(QMainWindow):
         self.btn_reset_effect = QPushButton("Bu efekti varsayılana döndür")
         self.btn_reset_effect.clicked.connect(lambda: self.c.reset_effect())
         sl.addWidget(self.btn_reset_effect, 0, Qt.AlignLeft)
-        sl.addSpacing(14)
-        sl.addWidget(_h2("Genel"))
+        sl.addStretch(1)
+        lower.addWidget(settings, 0, Qt.AlignTop)
+        gl.addWidget(_h2("Genel"))
 
         self.idle_on = QCheckBox("Bilgisayar boştayken ekran koruyucuya geç")
         self.idle_on.toggled.connect(lambda on: self.c.update({"idle_on": on}))
-        sl.addWidget(self.idle_on)
+        gl.addWidget(self.idle_on)
         idle_row = QHBoxLayout()
         idle_row.setContentsMargins(24, 0, 0, 0)
         self.idle_min = QSpinBox()
@@ -353,15 +380,15 @@ class MainWindow(QMainWindow):
             lambda i: self.c.update({"idle_effect": self.idle_effect.itemData(i)}))
         idle_row.addWidget(self.idle_effect)
         idle_row.addStretch(1)
-        sl.addLayout(idle_row)
+        gl.addLayout(idle_row)
         self.autostart = QCheckBox("Windows açılınca arka planda başlat")
         self.autostart.toggled.connect(lambda on: self.c.update({"autostart": on}))
-        sl.addWidget(self.autostart)
-        sl.addSpacing(10)
+        gl.addWidget(self.autostart)
+        gl.addSpacing(10)
 
-        sl.addWidget(_h2("Güncelleme"))
+        gl.addWidget(_h2("Güncelleme"))
         self.update_text = _small("")
-        sl.addWidget(self.update_text)
+        gl.addWidget(self.update_text)
         urow = QHBoxLayout()
         self.btn_check = QPushButton("Güncellemeleri denetle")
         self.btn_check.clicked.connect(lambda: self.check_updates(silent=False))
@@ -371,26 +398,26 @@ class MainWindow(QMainWindow):
         urow.addWidget(self.btn_check)
         urow.addWidget(self.btn_update)
         urow.addStretch(1)
-        sl.addLayout(urow)
+        gl.addLayout(urow)
         self.auto_update = QCheckBox("Açılışta yeni sürümü denetle")
         self.auto_update.toggled.connect(lambda on: self.c.update({"auto_update": on}))
-        sl.addWidget(self.auto_update)
+        gl.addWidget(self.auto_update)
         if PREVIEW:                         # önizleme kendini güncellemez, Windows açılışına eklenmez
             for w in (self.autostart, self.auto_update, self.btn_check, self.btn_update):
                 w.hide()
-        sl.addSpacing(10)
+        gl.addSpacing(10)
 
         self.btn_reset_all = QPushButton("Tüm ayarları varsayılana döndür")
         self.btn_reset_all.clicked.connect(self.confirm_reset_all)
-        sl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
-        sl.addSpacing(10)
-        sl.addWidget(_small("Bu program klavyenin belleğine yazmaz, her şey canlı çizilir."))
-        sl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
+        gl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
+        gl.addSpacing(10)
+        gl.addWidget(_small("Bu program klavyenin belleğine yazmaz, her şey canlı çizilir."))
+        gl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
         self.close_note = _small("")
-        sl.addWidget(self.close_note)
-        sl.addStretch(1)
-        lower.addWidget(settings, 0, Qt.AlignTop)
-        root.addLayout(lower)
+        gl.addWidget(self.close_note)
+        gl.addStretch(1)
+        el.addLayout(lower)
+        el.addStretch(1)
         root.addStretch(1)
 
     # ------------------------------------------------------------------ eylemler
@@ -414,7 +441,20 @@ class MainWindow(QMainWindow):
     def _flush_sliders(self):
         v = self.c.view()
         per = {k: dict(c) for k, c in (v.get("per") or {}).items()}
-        per[v["effect"]] = {k: s.value() / 100.0 for k, (s, _) in self.sliders.items()}
+        item = dict(per.get(v["effect"], {}))
+        item.update({k: s.value() / 100.0 for k, (s, _) in self.sliders.items()})
+        per[v["effect"]] = item
+        self.c.change({"per": per})
+
+    def _anim_changed(self, i):
+        if i < 0:
+            return
+        v = self.c.view()
+        per = {k: dict(c) for k, c in (v.get("per") or {}).items()}
+        item = dict(per.get(v["effect"], {}))
+        item.update({k: s.value() / 100.0 for k, (s, _) in self.sliders.items()})
+        item["anim"] = self.anim_box.itemData(i)
+        per[v["effect"]] = item
         self.c.change({"per": per})
 
     def confirm_reset_all(self):
@@ -525,6 +565,16 @@ class MainWindow(QMainWindow):
         for key, card in self.cards.items():
             card.set_selected(key == v["effect"])
         cfg = self.c.effect_cfg()
+        anims = EFFECT_ANIMS.get(v["effect"]) or []
+        self.anim_box.blockSignals(True)
+        if [self.anim_box.itemData(i) for i in range(self.anim_box.count())] != [a for a, _ in anims]:
+            self.anim_box.clear()
+            for a, name in anims:
+                self.anim_box.addItem(name, a)
+        self.anim_box.setCurrentIndex(max(0, self.anim_box.findData(cfg.get("anim"))))
+        self.anim_box.blockSignals(False)
+        self.anim_label.setVisible(bool(anims))
+        self.anim_box.setVisible(bool(anims))
         for key, (sl, out) in self.sliders.items():
             if not sl.isSliderDown() and not self._pending.isActive():
                 sl.blockSignals(True)

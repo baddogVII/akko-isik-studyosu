@@ -7,8 +7,18 @@ COLS, MAXLV = 16, 6
 
 
 class Effect:
+    ANIMS = []          # [(anahtar, ad)] — birden çok animasyonu olan efektler için; ilki varsayılan
+    cfg = {}            # motor her karede efektin ayarlarını (hız, yoğunluk, anim) buraya koyar
+
     def __init__(self):
         self.reset()
+
+    def color_override(self, t):
+        """Efekt geçici olarak klavye rengini değiştirmek isterse '#rrggbb' döndürür (ör. kırmızı uyarı)."""
+        return None
+
+    def anim(self):
+        return self.cfg.get("anim") or (self.ANIMS[0][0] if self.ANIMS else None)
 
     def reset(self):
         pass
@@ -113,10 +123,13 @@ class HavaiFisek(Effect):
 
 
 class SarjPatlat(Effect):
-    CHARGE = 1.2
+    CHARGE = 1.2        # tam dolma süresi
+    OVER = 2.4          # bundan uzun basılı tutulursa taşar: kendiliğinden patlar
+    ALARM = 0.9         # taşma sonrası 3 kez kırmızı yanıp sönme süresi
 
     def reset(self):
         self.charging, self.waves = {}, []
+        self.alarm = None
 
     def press(self, col, t):
         self.charging[col] = t
@@ -128,12 +141,19 @@ class SarjPatlat(Effect):
         p = min(1.0, (t - t0) / self.CHARGE)
         self.waves = (self.waves + [(col, t, 0.3 + 0.7 * p, 10 + 12 * p)])[-20:]
 
+    def color_override(self, t):
+        if self.alarm is not None and t - self.alarm < self.ALARM:
+            return "#ff0000"
+        return None
+
     def frame(self, t, dt):
         h = [0.0] * COLS
         for col, t0 in list(self.charging.items()):
             age = t - t0
-            if age > 4:
-                self.release(col, t)
+            if age > self.OVER:
+                self.release(col, t)                # taştı: kendiliğinden patla
+                self.charging.pop(col, None)
+                self.alarm = t
                 continue
             p = min(1.0, age / self.CHARGE)
             lv = 0.6 + 5.4 * p
@@ -145,6 +165,11 @@ class SarjPatlat(Effect):
                     h[c] = max(h[c], lv * 0.35)
         self.waves = [(c, t0, a, s) for c, t0, a, s in self.waves
                       if ring_wave(h, c, t - t0, 0.6 + 0.8 * a, s, 0.9 + 0.6 * a, a)]
+        if self.alarm is not None:
+            age = t - self.alarm
+            if age < self.ALARM:                    # 3 kez: 0.15 sn yanık, 0.15 sn sönük
+                return [float(MAXLV) if int(age / 0.15) % 2 == 0 else 0.0] * COLS
+            self.alarm = None
         return h
 
 
@@ -326,8 +351,8 @@ class Cylon(Effect):
         return list(self.trail)
 
 
-class Gokkusagi(Effect):
-    """Bütün klavye yanık; renkleri klavyenin kendi döngüsü (renk seçimi 'Renk döngüsü') çevirir.
+class RenkDongusu(Effect):
+    """Bütün klavye yanık; renkleri klavyenin kendi döngüsü (renk 'Renk döngüsü') çevirir.
     Tuşa basınca o sütun kısa bir an söner ve yeniden dolar."""
 
     def reset(self):
@@ -351,6 +376,50 @@ class Gokkusagi(Effect):
         return h
 
 
+class Gokkusagi(Effect):
+    """Klavyenin kendi gökkuşağı renkleri üzerinde animasyonlar.
+    Renkler sütunlara sabit olduğundan hareket, ışığın yüksekliğiyle verilir."""
+    ANIMS = [("kayan", "Soldan sağa kayan")]
+
+    def reset(self):
+        self.pulses = []
+
+    def press(self, col, t):
+        self.pulses = (self.pulses + [(col, t)])[-12:]
+
+    def frame(self, t, dt):
+        # Soldan sağa akan dalga: tepe noktaları sağa doğru kayar
+        h = [3.6 + 2.4 * math.sin(2 * math.pi * (i / COLS - 0.45 * t)) for i in range(COLS)]
+        keep = []
+        for col, t0 in self.pulses:                 # tuş: o noktadan sağa koşan parlak tepe
+            age = t - t0
+            if age > 1.6:
+                continue
+            keep.append((col, t0))
+            x = col + 11 * age
+            for i in range(COLS):
+                h[i] = max(h[i], MAXLV * math.exp(-((i - x) / 1.1) ** 2) * (1 - age / 1.6))
+        self.pulses = keep
+        return h
+
+
+class Nefes(Effect):
+    """Klavye yavaşça alttan dolup boşalır (nefes alıp verme)."""
+
+    def reset(self):
+        self.kick = None
+
+    def press(self, col, t):
+        self.kick = t
+
+    def frame(self, t, dt):
+        phase = 0.5 - 0.5 * math.cos(2 * math.pi * t / 4.0)        # 4 sn'lik nefes
+        lv = 0.4 + (MAXLV - 0.4) * phase ** 1.4
+        if self.kick is not None and t - self.kick < 0.5:            # tuş: kısa derin nefes
+            lv = max(lv, MAXLV * (1 - (t - self.kick) / 0.5))
+        return [lv] * COLS
+
+
 # anahtar, ad, açıklama, sınıf, grup
 EFFECTS = [
     ("dalga", "Dalga", "Bastığın tuştan iki yana yayılan halka.", Dalga, "tepki"),
@@ -358,8 +427,10 @@ EFFECTS = [
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
-    ("gokkusagi", "Gökkuşağı", "Bütün klavye yanar, renkler sürekli döner. Tuşa basınca o sütun bir an söner.",
-     Gokkusagi, "kendi"),
+    ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri üzerinde soldan sağa akan ışık.", Gokkusagi, "kendi"),
+    ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkler sürekli döner. Tuşa basınca o sütun bir an söner.",
+     RenkDongusu, "kendi"),
+    ("nefes", "Nefes", "Klavye yavaşça alttan dolup boşalır, nefes alıp verir gibi.", Nefes, "kendi"),
     ("ates", "Ateş", "Alttan titreyen alevler. Yazdıkça alev harlanır.", Ates, "kendi"),
     ("okyanus", "Okyanus", "Üst üste binen dalgalar, arada bir büyük dalga.", Okyanus, "kendi"),
     ("yagmur", "Yağmur", "Rastgele damlalar ve ara sıra bastıran sağanak.", Yagmur, "kendi"),
@@ -370,3 +441,4 @@ EFFECTS = [
 EFFECT_KEYS = [e[0] for e in EFFECTS]
 AMBIENT_KEYS = [e[0] for e in EFFECTS if e[4] == "kendi"]
 EFFECT_NAMES = {e[0]: e[1] for e in EFFECTS}
+EFFECT_ANIMS = {e[0]: e[3].ANIMS for e in EFFECTS}

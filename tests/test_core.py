@@ -68,7 +68,12 @@ def test_old_settings_file_migrates(tmp_path):
     p.write_text(json.dumps({"effect": "ates", "speed": 1.5, "intensity": 0.8,
                              "colors": {"ates": "#ff4a1c"}}), encoding="utf-8")
     s = S.load(str(p))
-    assert s["effect"] == "ates" and s["per"] == {} and s["colors"]["gokkusagi"] == "dongu"
+    assert s["effect"] == "ates" and s["per"] == {} and s["colors"]["renk_dongusu"] == "dongu"
+    assert "gokkusagi" not in s["colors"] and s["schema"] == S.SCHEMA
+    # 0.0.2a dosyası: gökkuşağı döngüdeydi -> artık klavyenin kendi renkleri
+    p.write_text(json.dumps({"effect": "gokkusagi", "per": {}, "colors": {"gokkusagi": "dongu"}}), encoding="utf-8")
+    s = S.load(str(p))
+    assert "gokkusagi" not in s["colors"] and s["colors"]["nefes"] == "#18d6e0"
 
 
 def test_per_effect_speed_and_resets(tmp_path):
@@ -77,8 +82,11 @@ def test_per_effect_speed_and_resets(tmp_path):
     c = Controller(e, str(tmp_path / "a.json"))
     e.start()
     time.sleep(0.6)
-    assert e.active_effect == "gokkusagi" and fake.ledparam == [20, 4, 4, 1, 180, 180, 180]   # renk döngüsü
-    assert all(v == 6 for v in fake.frames[-1])                                                # bütün klavye
+    assert e.active_effect == "gokkusagi" and fake.ledparam == [20, 4, 4, 0, 180, 180, 180]   # klavyenin renkleri
+    assert len(set(fake.frames[-1])) > 1                                                       # kayan dalga
+    c.update({"effect": "renk_dongusu"})
+    time.sleep(0.3)
+    assert fake.ledparam == [20, 4, 4, 1, 180, 180, 180] and all(v == 6 for v in fake.frames[-1])
     c.update({"effect": "dalga"})
     c.change({"per": {"dalga": {"speed": 2.0, "intensity": 0.5}}})
     c.update({"effect": "ates"})
@@ -93,7 +101,7 @@ def test_per_effect_speed_and_resets(tmp_path):
     c.reset_all()
     assert c.settings == S.defaults()
     time.sleep(0.3)
-    assert e.active_effect == "gokkusagi" and fake.ledparam[3] == 1
+    assert e.active_effect == "gokkusagi" and fake.ledparam[3] == 0
     c.shutdown()
 
 
@@ -160,3 +168,36 @@ def test_paused_engine_releases_keyboard():
     time.sleep(2.5)
     assert e.status == "bagli"
     e.stop()
+
+
+def test_rainbow_moves_left_to_right():
+    from akko_isik.core.effects import Gokkusagi
+    g = Gokkusagi()
+    a, b = g.frame(0.0, 0), g.frame(0.2, 0)
+    peak = lambda f: max(range(16), key=lambda i: f[i])
+    assert (peak(b) - peak(a)) % 16 in (1, 2, 3, 4)        # tepe sağa kaydı
+    assert S.effect_cfg(S.defaults(), "gokkusagi")["anim"] == "kayan"
+    assert S.clean({"per": {"gokkusagi": {"anim": "yok"}}})["per"] == {}
+
+
+def test_overcharge_flashes_red_three_times(tmp_path):
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.clean({"effect": "sarj"}), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.5)
+    e.key_event(5, True)                     # basılı tut, bırakma
+    time.sleep(2.7)
+    assert fake.ledparam == [20, 4, 4, 4, 255, 0, 0]            # kırmızı
+    flashes = fake.frames[-30:]
+    assert any(all(v == 6 for v in f) for f in flashes) and any(all(v == 0 for v in f) for f in flashes)
+    time.sleep(1.0)
+    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]        # kendi rengine döndü
+    e.key_event(5, False)
+    e.stop()
+
+
+def test_breathing_rises_and_falls():
+    from akko_isik.core.effects import Nefes
+    n = Nefes()
+    lo, hi = n.frame(0.0, 0)[0], n.frame(2.0, 0)[0]
+    assert lo < 1 and hi > 5.5

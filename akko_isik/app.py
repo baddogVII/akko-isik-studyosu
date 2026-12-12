@@ -122,7 +122,7 @@ def _screenshots(app, win, ctrl, out):
                 with open(os.path.join(out, "hata.txt"), "a", encoding="utf-8") as f:
                     f.write(traceback.format_exc())
             run(i + 1)
-        QTimer.singleShot(delay, Qt.PreciseTimer, fire)
+        QTimer.singleShot(delay, fire)
 
     run(0)
 

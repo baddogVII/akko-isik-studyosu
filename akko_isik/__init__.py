@@ -1,5 +1,5 @@
 """Akko Işık Stüdyosu: Akko 5075B Plus için ışık efektleri."""
-__version__ = "0.0.1a"
+__version__ = "0.0.2a"
 APP_NAME = "AkkoIsikStudyosu"
 APP_TITLE = "Akko Işık Stüdyosu"
 REPO = "baddogVII/akko-isik-studyosu"

@@ -1,5 +1,7 @@
 """Akko 5075B Plus (ISO) çizimi: beyaz kasa, beyaz tuşlar, siyah vurgu tuşları ve sağ üstte topuz.
 LED'ler tuşların altından (güney yönlü) parlar; ışık tuşun alt kenarında ve çevresinde görünür."""
+import time
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -51,7 +53,8 @@ class KeyboardView(QWidget):
     # -- veri
     def set_frame(self, levels, color_hex, dimmed, sim):
         levels = list(levels)
-        if levels != self.levels or color_hex != self.color or dimmed != self.dimmed or sim != self.sim:
+        cycling = color_hex == "dongu"
+        if cycling or levels != self.levels or color_hex != self.color or dimmed != self.dimmed or sim != self.sim:
             self.levels, self.color, self.dimmed, self.sim = levels, color_hex, dimmed, sim
             self.update()
 
@@ -59,6 +62,8 @@ class KeyboardView(QWidget):
         return not self.dimmed and self.levels[key["col"]] > (5 - key["led_row"])
 
     def _glow_color(self, key):
+        if self.color == "dongu":          # klavyenin renk döngüsü (temsili): bütün tuşlar aynı renkte döner
+            return QColor.fromHsvF((time.monotonic() * 0.12) % 1.0, 0.85, 1.0)
         return QColor(self.color) if self.color else palette_color(key["col"])
 
     # -- şekiller

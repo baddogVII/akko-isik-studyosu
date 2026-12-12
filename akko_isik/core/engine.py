@@ -6,11 +6,18 @@ import time
 
 from . import settings as S
 from .effects import EFFECTS, MAXLV
-from .protocol import COLS, Keyboard, parse_hex
+from .protocol import COLS, CYCLE, Keyboard, parse_hex
 from .winsys import get_autostart, idle_seconds, set_autostart
 
 log = logging.getLogger("akko")
 FPS = 30
+
+
+def color_mode(value):
+    """Ayardaki renk değerinden klavye renk kipi: None / CYCLE / (R,G,B)."""
+    if value == S.CYCLE:
+        return CYCLE
+    return parse_hex(value) if value else None
 
 
 class Lane:
@@ -80,14 +87,14 @@ class Engine(threading.Thread):
                     key, idle = s["idle_effect"], True
                 self.idle_active = idle
                 self.active_effect = key
-                cols = self.kb_lane.step(key, s, dt, events)
+                cols = self.kb_lane.step(key, S.effect_cfg(s, key), dt, events)
                 kb_hex = s.get("colors", {}).get(key)
-                want = parse_hex(kb_hex)
+                want = color_mode(kb_hex)
                 if self.kb is not None and want != self.kb.color:
                     self.kb.set_color(want)
 
                 if s.get("sim_on"):
-                    self.preview = self.sim_lane.step(sim["effect"], sim, dt, events)
+                    self.preview = self.sim_lane.step(sim["effect"], S.effect_cfg(sim, sim["effect"]), dt, events)
                     self.preview_effect = sim["effect"]
                     self.color_hex = sim.get("colors", {}).get(sim["effect"])
                 else:
@@ -205,6 +212,26 @@ class Controller:
     def reset_sim(self):
         self.engine.sim = S.sim_from(self.settings)
         self._changed(save=False)
+
+    def effect_cfg(self, key=None):
+        v = self.view()
+        return S.effect_cfg(v, key or v["effect"])
+
+    def reset_effect(self, key=None):
+        """Bir efektin hız, yoğunluk ve rengini varsayılana döndürür (simülasyondaysa simülasyonda)."""
+        v = self.view()
+        key = key or v["effect"]
+        per = {k: dict(c) for k, c in (v.get("per") or {}).items() if k != key}
+        colors = {k: c for k, c in (v.get("colors") or {}).items() if k != key}
+        if key in S.DEFAULT_COLORS:
+            colors[key] = S.DEFAULT_COLORS[key]
+        self.change({"per": per, "colors": colors})
+
+    def reset_all(self):
+        """Bütün ayarları varsayılana döndürür (Windows açılışında başlatma kaydına dokunmaz)."""
+        self.engine.settings = S.defaults()
+        self.engine.sim = S.sim_from(self.engine.settings)
+        self._changed()
 
     def autostart(self):
         return get_autostart()

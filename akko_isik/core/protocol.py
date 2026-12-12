@@ -15,13 +15,17 @@ USAGE_PAGE, USAGE = 0xFFFF, 0x02
 COLS, MAXLV = 16, 6
 MODE_MUSIC1, MODE_MUSIC2, MODE_SPRING = 20, 22, 11
 OPT_DIK = 0
-FLAG_PALETTE, FLAG_COLOR = 0, 4
+FLAG_PALETTE, FLAG_CYCLE, FLAG_COLOR = 0, 1, 4
+CYCLE = "cycle"            # set_color(CYCLE): klavyenin kendi dönen renk döngüsü (bayrak 1)
 FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
 
 
 def music_params(color=None, mode=MODE_MUSIC1, option=OPT_DIK):
+    """color: None = klavyenin renkleri, CYCLE = dönen renk döngüsü, (R,G,B) = tek renk."""
     if color is None:
         return [mode, 4, 4, (option << 4) | FLAG_PALETTE, 180, 180, 180]
+    if color == CYCLE:
+        return [mode, 4, 4, (option << 4) | FLAG_CYCLE, 180, 180, 180]
     r, g, b = (max(0, min(255, int(v))) for v in color)
     return [mode, 4, 4, (option << 4) | FLAG_COLOR, r, g, b]
 

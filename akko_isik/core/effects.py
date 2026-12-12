@@ -326,6 +326,31 @@ class Cylon(Effect):
         return list(self.trail)
 
 
+class Gokkusagi(Effect):
+    """Bütün klavye yanık; renkleri klavyenin kendi döngüsü (renk seçimi 'Renk döngüsü') çevirir.
+    Tuşa basınca o sütun kısa bir an söner ve yeniden dolar."""
+
+    def reset(self):
+        self.dips = []
+
+    def press(self, col, t):
+        self.dips = (self.dips + [(col, t)])[-30:]
+
+    def frame(self, t, dt):
+        h = [float(MAXLV)] * COLS
+        keep = []
+        for col, t0 in self.dips:
+            age = t - t0
+            if age > 0.6:
+                continue
+            keep.append((col, t0))
+            for i in range(COLS):
+                d = abs(i - col)
+                h[i] = min(h[i], MAXLV - MAXLV * math.exp(-(d / 0.8) ** 2) * (1 - age / 0.6))
+        self.dips = keep
+        return h
+
+
 # anahtar, ad, açıklama, sınıf, grup
 EFFECTS = [
     ("dalga", "Dalga", "Bastığın tuştan iki yana yayılan halka.", Dalga, "tepki"),
@@ -333,6 +358,8 @@ EFFECTS = [
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
+    ("gokkusagi", "Gökkuşağı", "Bütün klavye yanar, renkler sürekli döner. Tuşa basınca o sütun bir an söner.",
+     Gokkusagi, "kendi"),
     ("ates", "Ateş", "Alttan titreyen alevler. Yazdıkça alev harlanır.", Ates, "kendi"),
     ("okyanus", "Okyanus", "Üst üste binen dalgalar, arada bir büyük dalga.", Okyanus, "kendi"),
     ("yagmur", "Yağmur", "Rastgele damlalar ve ara sıra bastıran sağanak.", Yagmur, "kendi"),

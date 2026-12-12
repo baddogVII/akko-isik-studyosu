@@ -29,3 +29,4 @@ python -m pytest tests    # çekirdek testleri (Qt gerekmez)
 `akko_isik/__init__.py` içindeki `__version__` değerini artır, `surum_notlari/vX.Y.Z.md` ekle ve `main`e gönder.
 GitHub Actions Windows'ta exe'yi derler; bu sürüm henüz yayınlanmamışsa `vX.Y.Z` etiketini ve sürümü kendisi oluşturur.
 Alfa (`a`), beta (`b`) ve sürüm adayı (`rc`) sürümleri ön sürüm olarak işaretlenir.
+Diğer dallar da derlenip test edilir ama yayınlanmaz; ekran görüntüleri `ci-ekran` dalına konur.

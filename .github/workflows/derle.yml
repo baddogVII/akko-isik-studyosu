@@ -2,7 +2,7 @@ name: Derle ve test et
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]          # her dal derlenir ve test edilir; yalnızca main yayınlanır
   workflow_dispatch:
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
           $out = Join-Path $PWD "ekran\exe"
           $p = Start-Process -FilePath "dist\AkkoIsikStudyosu.exe" -ArgumentList "--ekran-goruntusu", "`"$out`"" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "exe zaman aşımına uğradı" }
-          if (-not (Test-Path (Join-Path $out "05_durduruldu.png"))) { throw "exe ekran görüntüsü üretmedi" }
+          if (-not (Test-Path (Join-Path $out "06_durduruldu.png"))) { throw "exe ekran görüntüsü üretmedi" }
           "{0:N1} MB" -f ((Get-Item dist\AkkoIsikStudyosu.exe).Length / 1MB) | Tee-Object -FilePath ekran\exe_boyutu.txt
 
       - name: Ekran görüntülerini ci-ekran dalına koy

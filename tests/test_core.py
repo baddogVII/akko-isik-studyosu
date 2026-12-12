@@ -55,15 +55,51 @@ def test_keyboard_connect_color_restore():
 
 
 def test_settings_clean():
-    s = S.clean({"effect": "yok", "speed": 9, "intensity": "x", "idle_min": 0,
-                 "colors": {"ates": "#zzzzzz", "dalga": "ABCDEF", "yok": "#ffffff"}})
-    assert s["effect"] == "dalga" and s["speed"] == 2.5 and s["intensity"] == 1.0 and s["idle_min"] == 1
-    assert s["colors"] == {"dalga": "#abcdef"}
+    s = S.clean({"effect": "yok", "speed": 9, "idle_min": 0, "per": {"dalga": {"speed": 9, "intensity": "x"},
+                 "yok": {"speed": 1}}, "colors": {"ates": "#zzzzzz", "dalga": "ABCDEF", "yok": "#ffffff",
+                                                 "cylon": "dongu"}})
+    assert s["effect"] == "gokkusagi" and s["idle_min"] == 1 and "speed" not in s
+    assert s["per"] == {"dalga": {"speed": 2.5, "intensity": 1.0}}
+    assert s["colors"] == {"dalga": "#abcdef", "cylon": "dongu"}
+
+
+def test_old_settings_file_migrates(tmp_path):
+    p = tmp_path / "ayarlar.json"
+    p.write_text(json.dumps({"effect": "ates", "speed": 1.5, "intensity": 0.8,
+                             "colors": {"ates": "#ff4a1c"}}), encoding="utf-8")
+    s = S.load(str(p))
+    assert s["effect"] == "ates" and s["per"] == {} and s["colors"]["gokkusagi"] == "dongu"
+
+
+def test_per_effect_speed_and_resets(tmp_path):
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    c = Controller(e, str(tmp_path / "a.json"))
+    e.start()
+    time.sleep(0.6)
+    assert e.active_effect == "gokkusagi" and fake.ledparam == [20, 4, 4, 1, 180, 180, 180]   # renk döngüsü
+    assert all(v == 6 for v in fake.frames[-1])                                                # bütün klavye
+    c.update({"effect": "dalga"})
+    c.change({"per": {"dalga": {"speed": 2.0, "intensity": 0.5}}})
+    c.update({"effect": "ates"})
+    assert c.effect_cfg("ates") == {"speed": 1.0, "intensity": 1.0}
+    assert c.effect_cfg("dalga") == {"speed": 2.0, "intensity": 0.5}
+    c.change({"colors": dict(c.settings["colors"], ates="#00ff00")})
+    c.reset_effect("ates")
+    assert c.settings["colors"]["ates"] == "#ff4a1c"
+    c.reset_effect("dalga")
+    assert "dalga" not in c.settings["per"]
+    c.update({"idle_on": True, "effect": "cylon"})
+    c.reset_all()
+    assert c.settings == S.defaults()
+    time.sleep(0.3)
+    assert e.active_effect == "gokkusagi" and fake.ledparam[3] == 1
+    c.shutdown()
 
 
 def test_simulation_flow(tmp_path):
     fake = protocol.FakeHid()
-    e = Engine(fake, S.clean({}), idle_fn=lambda: 0)
+    e = Engine(fake, S.clean({"effect": "dalga"}), idle_fn=lambda: 0)
     c = Controller(e, str(tmp_path / "a.json"))
     e.start()
     time.sleep(0.6)

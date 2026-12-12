@@ -6,11 +6,12 @@ from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout,
                                QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox,
-                               QVBoxLayout, QWidget, QCheckBox)
+                               QVBoxLayout, QWidget, QCheckBox, QMessageBox)
 
 from .. import APP_TITLE, __version__
 from ..core import updater
 from ..core.effects import AMBIENT_KEYS, EFFECT_NAMES, EFFECTS
+from ..core.settings import CYCLE
 from . import theme
 from .keyboard_view import KeyboardView
 
@@ -250,18 +251,30 @@ class MainWindow(QMainWindow):
         sl = QVBoxLayout(settings)
         sl.setContentsMargins(26, 0, 0, 0)
         sl.setSpacing(8)
-        sl.addWidget(_h2("Ayarlar"))
+        self.effect_title = _h2("")
+        sl.addWidget(self.effect_title)
+        self.color_for = _small("Bu ayarlar yalnızca bu efekt için geçerli.")
+        sl.addWidget(self.color_for)
+        sl.addSpacing(4)
 
         sl.addWidget(QLabel("Renk"))
-        self.color_for = _small("")
-        sl.addWidget(self.color_for)
-        sw = QGridLayout()
-        sw.setSpacing(8)
+        pills = QHBoxLayout()
+        pills.setSpacing(8)
         self.btn_palette = QPushButton("Klavyenin renkleri")
         self.btn_palette.setObjectName("palette")
         self.btn_palette.setCheckable(True)
         self.btn_palette.clicked.connect(lambda: self.set_color(None))
-        sw.addWidget(self.btn_palette, 0, 0, 1, 4)
+        self.btn_cycle = QPushButton("Renk döngüsü")
+        self.btn_cycle.setObjectName("palette")
+        self.btn_cycle.setCheckable(True)
+        self.btn_cycle.setToolTip("Klavye renkleri kendisi sürekli döndürür")
+        self.btn_cycle.clicked.connect(lambda: self.set_color(CYCLE))
+        pills.addWidget(self.btn_palette)
+        pills.addWidget(self.btn_cycle)
+        pills.addStretch(1)
+        sl.addLayout(pills)
+        sw = QGridLayout()
+        sw.setSpacing(8)
         self.swatches = {}
         for i, (name, hex_) in enumerate(PRESETS):
             b = QPushButton()
@@ -270,13 +283,13 @@ class MainWindow(QMainWindow):
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, h=hex_: self.set_color(h))
             self.swatches[hex_] = b
-            sw.addWidget(b, 1 + i // 5, i % 5)
+            sw.addWidget(b, i // 5, i % 5)
         self.btn_custom = QPushButton()
         self.btn_custom.setFixedSize(26, 26)
         self.btn_custom.setToolTip("Başka bir renk")
         self.btn_custom.setCursor(Qt.PointingHandCursor)
         self.btn_custom.clicked.connect(self.pick_color)
-        sw.addWidget(self.btn_custom, 2, 3)
+        sw.addWidget(self.btn_custom, 1, 3)
         swrap = QWidget()
         swrap.setLayout(sw)
         sl.addWidget(swrap, 0, Qt.AlignLeft)
@@ -298,7 +311,11 @@ class MainWindow(QMainWindow):
             s.valueChanged.connect(lambda v, k=key, o=out: (o.setText("%d%%" % v), self._pending.start()))
             sl.addWidget(s)
             self.sliders[key] = (s, out)
-        sl.addSpacing(8)
+        self.btn_reset_effect = QPushButton("Bu efekti varsayılana döndür")
+        self.btn_reset_effect.clicked.connect(lambda: self.c.reset_effect())
+        sl.addWidget(self.btn_reset_effect, 0, Qt.AlignLeft)
+        sl.addSpacing(14)
+        sl.addWidget(_h2("Genel"))
 
         self.idle_on = QCheckBox("Bilgisayar boştayken ekran koruyucuya geç")
         self.idle_on.toggled.connect(lambda on: self.c.update({"idle_on": on}))
@@ -341,6 +358,10 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.auto_update)
         sl.addSpacing(10)
 
+        self.btn_reset_all = QPushButton("Tüm ayarları varsayılana döndür")
+        self.btn_reset_all.clicked.connect(self.confirm_reset_all)
+        sl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
+        sl.addSpacing(10)
         sl.addWidget(_small("Bu program klavyenin belleğine yazmaz, her şey canlı çizilir."))
         sl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
         self.close_note = _small("")
@@ -362,13 +383,29 @@ class MainWindow(QMainWindow):
 
     def pick_color(self):
         v = self.c.view()
-        start = QColor((v.get("colors") or {}).get(v["effect"]) or "#ff4a1c")
+        cur = (v.get("colors") or {}).get(v["effect"]) or ""
+        start = QColor(cur if cur.startswith("#") else "#ff4a1c")
         col = QColorDialog.getColor(start, self, "Renk seç")
         if col.isValid():
             self.set_color(col.name())
 
     def _flush_sliders(self):
-        self.c.change({k: s.value() / 100.0 for k, (s, _) in self.sliders.items()})
+        v = self.c.view()
+        per = {k: dict(c) for k, c in (v.get("per") or {}).items()}
+        per[v["effect"]] = {k: s.value() / 100.0 for k, (s, _) in self.sliders.items()}
+        self.c.change({"per": per})
+
+    def confirm_reset_all(self):
+        box = QMessageBox(self)
+        box.setWindowTitle("Tüm ayarları varsayılana döndür")
+        box.setText("Bütün efektlerin hız, yoğunluk ve renk ayarları ile ekran koruyucu ayarı sıfırlanacak. "
+                    "Klavye Gökkuşağı efektine döner.")
+        box.setIcon(QMessageBox.Question)
+        ok = box.addButton("Varsayılana döndür", QMessageBox.AcceptRole)
+        box.addButton("Vazgeç", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is ok:
+            self.c.reset_all()
 
     # ------------------------------------------------------------------ güncelleme
     def check_updates(self, silent=False):
@@ -461,28 +498,32 @@ class MainWindow(QMainWindow):
         sim = bool(s.get("sim_on"))
         for key, card in self.cards.items():
             card.set_selected(key == v["effect"])
+        cfg = self.c.effect_cfg()
         for key, (sl, out) in self.sliders.items():
             if not sl.isSliderDown() and not self._pending.isActive():
                 sl.blockSignals(True)
-                sl.setValue(int(round(v[key] * 100)))
+                sl.setValue(int(round(cfg[key] * 100)))
                 sl.blockSignals(False)
                 out.setText("%d%%" % sl.value())
         cur = (v.get("colors") or {}).get(v["effect"])
-        self.color_for.setText(EFFECT_NAMES[v["effect"]] + " efekti için")
+        self.effect_title.setText(EFFECT_NAMES[v["effect"]])
         self.btn_palette.setChecked(cur is None)
+        self.btn_cycle.setChecked(cur == CYCLE)
         is_preset = False
         for hex_, b in self.swatches.items():
             on = hex_ == cur
             is_preset |= on
             b.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
                             % (hex_, theme.TEXT if on else theme.BG))
-        custom_on = cur is not None and not is_preset
+        custom_on = cur is not None and cur != CYCLE and not is_preset
         bg = cur if custom_on else ("qconicalgradient(cx:0.5, cy:0.5, angle:0, stop:0 #ff4a4a, stop:0.2 #ffd24a,"
                                     " stop:0.4 #4aff7a, stop:0.6 #4ad8ff, stop:0.8 #7a4aff, stop:1 #ff4a4a)")
         self.btn_custom.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
                                       % (bg, theme.TEXT if custom_on else theme.BG))
-        self.color_note.setText("Çubuklar bu renkte, tek renk çizilir." if cur else
-                                "Renkleri klavye kendisi seçer, buradaki önizleme renkleri temsilidir.")
+        self.color_note.setText(
+            "Renkleri klavye kendisi sürekli döndürür. Önizlemedeki döngü temsilidir." if cur == CYCLE else
+            "Çubuklar bu renkte, tek renk çizilir." if cur else
+            "Renkleri klavye kendisi seçer, buradaki önizleme renkleri temsilidir.")
         for w, val in ((self.idle_on, s["idle_on"]), (self.autostart, self.c.autostart()),
                        (self.auto_update, s.get("auto_update", True)), (self.sim_switch, sim)):
             w.blockSignals(True)

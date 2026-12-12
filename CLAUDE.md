@@ -1,0 +1,26 @@
+# Çalışma kuralları (Akko Işık Stüdyosu)
+
+Kullanıcı Türkçe konuşur ve kod bilmez. Yanıtlar Türkçe, sade ve adım adım olmalı.
+Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine başvur.
+
+## Değişiklik akışı
+1. Bir ekleme ya da değişiklik yapmadan önce kullanıcıya sor: **önizleme oluşturulsun mu, yoksa doğrudan yayına mı hazırlansın?** Önizlemeyi kendiliğinden oluşturma.
+2. Önizleme istenirse: `onizleme/<konu>` dalında çalış. CI bu dallardan `onizleme` etiketli ön sürümü (`AkkoIsikStudyosu-Onizleme.exe`) yayınlar.
+   Kullanıcıya ekran görüntüsünü ve şu bağlantıyı gönder:
+   https://github.com/baddogVII/akko-isik-studyosu/releases/download/onizleme/AkkoIsikStudyosu-Onizleme.exe
+3. Önizleme istenmezse: `gelistirme/<konu>` dalında çalış. CI derler ve test eder, hiçbir şey yayınlamaz.
+4. **Yalnızca kullanıcı "yayınla" deyince yayınla:** sürüm numarasını artır (`akko_isik/__init__.py`),
+   `surum_notlari/vX.md` ve `CHANGELOG.md` ekle, dalı `main`e ileri sararak birleştir ve gönder.
+   CI, yayınlanmamış sürüm numarası için etiketi ve sürümü kendisi oluşturur.
+
+## Sürüm numaraları
+- Yeni özellik: bir sonraki numara (`0.0.3a`, `0.0.4a`). `a` alfa, `b` beta, `rc` sürüm adayı.
+- Düzeltme (hotfix): aşamanın sonuna numara (`0.0.2a1`, `0.0.2a2`).
+
+## Teknik notlar
+- Her değişiklikten önce `python -m pytest -q tests` çalıştır. Arayüz bu ortamda çalışmaz (PySide6 yok);
+  CI'ın Windows'ta aldığı ekran görüntülerini kontrol et:
+  `git fetch --depth=1 origin ci-ekran && git archive FETCH_HEAD | tar -x -C <klasör>`.
+- Bu ortamdan etiket gönderimi ve uzak dal silme bağlantıda kesiliyor; etiketi CI oluşturur.
+- `gh api` ile okuma çalışır (örneğin çalışma durumu), `gh auth` yoktur.
+- Uzun Qt tek atımlık zamanlayıcıları kabadır; deneme senaryosu adımları zincirlenir (`app.py`).

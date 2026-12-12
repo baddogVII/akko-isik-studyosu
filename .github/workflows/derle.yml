@@ -2,7 +2,7 @@ name: Derle ve test et
 
 on:
   push:
-    branches: ["**"]          # her dal derlenir ve test edilir; yalnızca main yayınlanır
+    branches: ["**"]          # her dal derlenir ve test edilir; onizleme/* önizleme, main sürüm yayınlar
   workflow_dispatch:
 
 permissions:
@@ -75,8 +75,8 @@ jobs:
           name: AkkoIsikStudyosu-exe
           path: dist/AkkoIsikStudyosu.exe
 
-      - name: Önizlemeyi yayınla (main dışındaki dallar)
-        if: github.ref != 'refs/heads/main'
+      - name: Önizlemeyi yayınla (yalnızca onizleme/ ile başlayan dallar)
+        if: startsWith(github.ref, 'refs/heads/onizleme/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

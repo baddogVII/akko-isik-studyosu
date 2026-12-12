@@ -26,5 +26,6 @@ python -m pytest tests    # çekirdek testleri (Qt gerekmez)
 `akko_isik/core` Qt'ye bağlı değildir (protokol, düzen, efektler, motor). `akko_isik/ui` PySide6 arayüzüdür.
 
 ## Sürüm yayınlama
-1. `akko_isik/__init__.py` içindeki `__version__` değerini artır, `surum_notlari/vX.Y.Z.md` ekle.
-2. `vX.Y.Z` etiketini gönder. GitHub Actions Windows'ta exe'yi derler ve sürümü yayınlar.
+`akko_isik/__init__.py` içindeki `__version__` değerini artır, `surum_notlari/vX.Y.Z.md` ekle ve `main`e gönder.
+GitHub Actions Windows'ta exe'yi derler; bu sürüm henüz yayınlanmamışsa `vX.Y.Z` etiketini ve sürümü kendisi oluşturur.
+Alfa (`a`), beta (`b`) ve sürüm adayı (`rc`) sürümleri ön sürüm olarak işaretlenir.

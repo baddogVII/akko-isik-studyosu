@@ -3,7 +3,6 @@ name: Derle ve test et
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -69,18 +68,29 @@ jobs:
           name: AkkoIsikStudyosu-exe
           path: dist/AkkoIsikStudyosu.exe
 
-      - name: Etiket ile sürüm numarası aynı mı
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: python
+      - name: Bu sürüm yayınlanmış mı
+        id: surum
+        if: github.ref == 'refs/heads/main'
+        shell: bash
         run: |
-          import sys, akko_isik
-          tag = "${{ github.ref_name }}".lstrip("v")
-          sys.exit(0 if tag == akko_isik.__version__ else f"etiket {tag} != __version__ {akko_isik.__version__}")
+          VER=$(python -c "import akko_isik; print(akko_isik.__version__)")
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VER" >/dev/null; then
+            echo "v$VER zaten yayınlanmış"; echo "yayinla=false" >> "$GITHUB_OUTPUT"
+          elif [ ! -f "surum_notlari/v$VER.md" ]; then
+            echo "surum_notlari/v$VER.md yok, yayınlanmıyor"; echo "yayinla=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "yayinla=true" >> "$GITHUB_OUTPUT"
+          fi
+          case "$VER" in *a*|*b*|*rc*) echo "on=true" >> "$GITHUB_OUTPUT";; *) echo "on=false" >> "$GITHUB_OUTPUT";; esac
 
       - name: Sürümü yayınla
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.surum.outputs.yayinla == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.surum.outputs.ver }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ steps.surum.outputs.ver }}
           files: dist/AkkoIsikStudyosu.exe
-          body_path: surum_notlari/${{ github.ref_name }}.md
-          prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}
+          body_path: surum_notlari/v${{ steps.surum.outputs.ver }}.md
+          prerelease: ${{ steps.surum.outputs.on == 'true' }}

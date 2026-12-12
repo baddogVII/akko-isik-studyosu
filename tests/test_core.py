@@ -131,3 +131,9 @@ def test_latest_release_picks_highest_prerelease():
             {"tag_name": "deneme", "assets": []}]
     rel = updater.latest_release(lambda u: data)
     assert rel["version"] == "0.0.2a" and rel["asset_url"] == "u2"
+
+
+def test_update_env_is_clean():
+    env = updater.clean_env({"PATH": "x", "_PYI_APPLICATION_HOME_DIR": "C:/t/_MEI1", "_PYI_PARENT_PROCESS_LEVEL": "1",
+                             "_MEIPASS2": "C:/t/_MEI1", "APPDATA": "y"})
+    assert env == {"PATH": "x", "APPDATA": "y", "PYINSTALLER_RESET_ENVIRONMENT": "1"}

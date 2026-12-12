@@ -87,13 +87,32 @@ def download(url, progress=None):
     return dest
 
 
+def clean_env(environ):
+    """Yeni kopyayı bağımsız başlatmak için PyInstaller'ın iç değişkenlerini temizler.
+
+    Bunlar aktarılırsa yeni exe kendini eskisinin alt süreci sanıp eskisinin geçici klasörünü
+    (Temp\\_MEI...) kullanır; eski süreç kapanırken o klasörü silemez ve uyarı çıkar.
+    """
+    env = {k: v for k, v in environ.items() if not k.startswith("_PYI_") and k not in ("_MEIPASS2",)}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def install_and_restart(new_exe):
-    """Uygulama kapanınca eski exe'yi yenisiyle değiştirip yeniden başlatan betiği çalıştırır."""
+    """Uygulama (ve exe'yi açan başlatıcı süreç) kapanınca eski exe'yi yenisiyle değiştirip
+    yeni sürümü temiz bir ortamla başlatan betiği çalıştırır."""
     target = sys.executable
-    pid = os.getpid()
+    pids = [os.getpid()]
+    parent = os.getppid()
+    if parent and parent != pids[0]:
+        pids.append(parent)            # tek dosyalık exe'nin başlatıcısı da kapanmalı
     bat = os.path.join(tempfile.gettempdir(), "akko_guncelle.bat")
+    waits = "".join(
+        ':bekle%d\r\ntasklist /FI "PID eq %d" | find "%d" >nul && (timeout /t 1 /nobreak >nul & goto bekle%d)\r\n'
+        % (i, pid, pid, i) for i, pid in enumerate(pids))
     with open(bat, "w", encoding="utf-8") as f:
-        f.write('@echo off\r\nchcp 65001 >nul\r\n'
-                ':bekle\r\ntasklist /FI "PID eq %d" | find "%d" >nul && (timeout /t 1 /nobreak >nul & goto bekle)\r\n'
-                'move /y "%s" "%s" >nul\r\nstart "" "%s"\r\ndel "%%~f0"\r\n' % (pid, pid, new_exe, target, target))
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000)    # CREATE_NO_WINDOW
+        f.write('@echo off\r\nchcp 65001 >nul\r\n' + waits +
+                'timeout /t 1 /nobreak >nul\r\n'
+                'move /y "%s" "%s" >nul\r\nstart "" "%s"\r\ndel "%%~f0"\r\n' % (new_exe, target, target))
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000,          # CREATE_NO_WINDOW
+                     env=clean_env(os.environ), cwd=tempfile.gettempdir())

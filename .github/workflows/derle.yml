@@ -23,6 +23,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Derleme bilgisi (main = kararlı, diğer dallar = önizleme)
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then CH=kararli; else CH=onizleme; fi
+          printf 'CHANNEL = "%s"\nBUILD_REF = "%s@%s"\n' "$CH" "${{ github.ref_name }}" "${GITHUB_SHA::7}" > akko_isik/_build.py
+          cat akko_isik/_build.py
+
       - name: Paketleri kur
         run: python -m pip install -r requirements.txt pyinstaller pillow pytest
 
@@ -67,6 +74,18 @@ jobs:
         with:
           name: AkkoIsikStudyosu-exe
           path: dist/AkkoIsikStudyosu.exe
+
+      - name: Önizlemeyi yayınla (main dışındaki dallar)
+        if: github.ref != 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp dist/AkkoIsikStudyosu.exe dist/AkkoIsikStudyosu-Onizleme.exe
+          gh release delete onizleme --cleanup-tag --yes || true
+          gh release create onizleme dist/AkkoIsikStudyosu-Onizleme.exe --prerelease --target "${{ github.sha }}" \
+            --title "Önizleme: ${{ github.ref_name }}" \
+            --notes "Yayınlanmamış önizleme (${{ github.ref_name }}, ${GITHUB_SHA::7}). Asıl uygulamandan ayrı çalışır, ayarlarını ayrı tutar ve kendini güncellemez."
 
       - name: Bu sürüm yayınlanmış mı
         id: surum

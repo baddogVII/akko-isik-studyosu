@@ -16,7 +16,7 @@ from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import APP_NAME, APP_TITLE, __version__
+from . import APP_NAME, APP_TITLE, MAIN_APP_NAME, PREVIEW, VERSION_LABEL, __version__
 from .core import layout, settings as S
 from .core.effects import EFFECTS
 from .core.engine import Controller, Engine
@@ -27,14 +27,14 @@ from .ui.main_window import MainWindow
 log = logging.getLogger("akko")
 
 
-def _server_name():
-    return "%s-%s" % (APP_NAME, os.environ.get("USERNAME") or os.environ.get("USER") or "kullanici")
+def _server_name(name=None):
+    return "%s-%s" % (name or APP_NAME, os.environ.get("USERNAME") or os.environ.get("USER") or "kullanici")
 
 
-def _signal_running(msg):
+def _signal_running(msg, name=None):
     """Çalışan bir kopya varsa ona mesaj gönderir ve True döner."""
     sock = QLocalSocket()
-    sock.connectToServer(_server_name())
+    sock.connectToServer(_server_name(name))
     if sock.waitForConnected(400):
         sock.write(msg)
         sock.flush()
@@ -46,7 +46,7 @@ def _signal_running(msg):
 
 def _build_tray(app, win, ctrl):
     tray = QSystemTrayIcon(theme.app_icon(), app)
-    tray.setToolTip("%s v%s" % (APP_TITLE, __version__))
+    tray.setToolTip("%s %s" % (APP_TITLE, VERSION_LABEL))
     menu = QMenu()
     act_open = QAction("Pencereyi aç", menu)
     act_open.triggered.connect(win.show_and_raise)
@@ -210,6 +210,8 @@ def main(argv=None):
         log.info("kapanıyor")
         win.timer.stop()
         ctrl.shutdown()                     # motoru durdurur, klavyeyi eski ışığına döndürür
+        if PREVIEW and not shots:
+            _signal_running(b"devam", MAIN_APP_NAME)     # asıl uygulama klavyeyi geri alsın
         if hasattr(win, "tray"):
             win.tray.hide()
         app.quit()
@@ -222,10 +224,17 @@ def main(argv=None):
         def on_conn():
             sock = server.nextPendingConnection()
             sock.waitForReadyRead(300)
-            if bytes(sock.readAll()) != b"gizli":
+            msg = bytes(sock.readAll())
+            if msg == b"duraklat":          # önizleme sürümü açıldı: klavyeyi bırak
+                engine.paused = True
+            elif msg == b"devam":           # önizleme kapandı: devam et
+                engine.paused = False
+            elif msg != b"gizli":
                 win.show_and_raise()
         server.newConnection.connect(on_conn)
 
+    if PREVIEW and not shots and _signal_running(b"duraklat", MAIN_APP_NAME):
+        log.info("asıl uygulama duraklatıldı")
     if background:
         win.tray = _build_tray(app, win, ctrl)
     engine.start()

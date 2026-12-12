@@ -137,3 +137,26 @@ def test_update_env_is_clean():
     env = updater.clean_env({"PATH": "x", "_PYI_APPLICATION_HOME_DIR": "C:/t/_MEI1", "_PYI_PARENT_PROCESS_LEVEL": "1",
                              "_MEIPASS2": "C:/t/_MEI1", "APPDATA": "y"})
     assert env == {"PATH": "x", "APPDATA": "y", "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+
+
+def test_preview_releases_are_not_updates():
+    data = [{"tag_name": "onizleme", "prerelease": True,
+             "assets": [{"name": "AkkoIsikStudyosu-Onizleme.exe", "browser_download_url": "p"}]},
+            {"tag_name": "v0.0.2a1", "assets": [{"name": "AkkoIsikStudyosu.exe", "browser_download_url": "u"}]}]
+    rel = updater.latest_release(lambda u: data)
+    assert rel["version"] == "0.0.2a1"
+
+
+def test_paused_engine_releases_keyboard():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.5)
+    assert e.status == "bagli"
+    e.paused = True
+    time.sleep(0.3)
+    assert e.status == "duraklatildi" and fake.ledparam == [1, 3, 4, 7, 255, 0, 128]
+    e.paused = False
+    time.sleep(2.5)
+    assert e.status == "bagli"
+    e.stop()

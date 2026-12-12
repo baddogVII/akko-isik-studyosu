@@ -6,3 +6,4 @@ dist/
 *.ico
 .pytest_cache/
 ekran/
+akko_isik/_build.py

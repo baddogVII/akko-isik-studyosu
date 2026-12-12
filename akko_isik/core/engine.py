@@ -56,6 +56,7 @@ class Engine(threading.Thread):
         self.preview_effect = settings["effect"]
         self.color_hex = None
         self.idle_active = False
+        self.paused = False            # önizleme sürümü çalışırken klavyeyi ona bırak
         self._halt = threading.Event()
         self.stopped = threading.Event()
 
@@ -105,11 +106,11 @@ class Engine(threading.Thread):
 
                 if self.demo:
                     self.status = "demo"
-                elif not s["enabled"]:
+                elif self.paused or not s["enabled"]:
                     if connected:
                         self.kb.release()
                         connected = False
-                    self.status = "durduruldu"
+                    self.status = "duraklatildi" if self.paused else "durduruldu"
                 else:
                     if not connected and now >= next_try:
                         self.status = "araniyor"

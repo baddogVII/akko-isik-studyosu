@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QFrame,
                                QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox,
                                QVBoxLayout, QWidget, QCheckBox, QMessageBox)
 
-from .. import APP_TITLE, __version__
+from .. import APP_TITLE, PREVIEW, VERSION_LABEL, __version__
 from ..core import updater
 from ..core.effects import AMBIENT_KEYS, EFFECT_NAMES, EFFECTS
 from ..core.settings import CYCLE
@@ -20,6 +20,7 @@ STATUS = {
     "araniyor": ("Klavye aranıyor. Kablo takılı ve Cloud Driver kapalı olmalı.", theme.WARN),
     "durduruldu": ("Durduruldu. Klavye kendi ışığında.", theme.MUTED),
     "demo": ("Önizleme modu. Klavye bağlı değil.", theme.LEGEND),
+    "duraklatildi": ("Duraklatıldı. Klavye şu an önizleme sürümünde.", theme.MUTED),
 }
 PRESETS = [("Kırmızı", "#ff2a2a"), ("Turuncu", "#ff4a1c"), ("Sarı", "#ffc21a"), ("Yeşil", "#2ee06a"),
            ("Turkuaz", "#18d6e0"), ("Mavi", "#2f7bff"), ("Mor", "#9b5cff"), ("Pembe", "#ff4fa3")]
@@ -154,7 +155,7 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.tick)
         self.timer.start()
         self.tick()
-        if self.c.settings.get("auto_update", True):
+        if self.c.settings.get("auto_update", True) and not PREVIEW:
             QTimer.singleShot(3000, lambda: self.check_updates(silent=True))
 
     # ------------------------------------------------------------------ yapı
@@ -175,7 +176,7 @@ class MainWindow(QMainWindow):
         head.setSpacing(14)
         title = QLabel(APP_TITLE)
         title.setObjectName("title")
-        ver = QLabel("v" + __version__)
+        ver = QLabel(VERSION_LABEL)
         ver.setObjectName("version")
         head.addWidget(title)
         head.addWidget(ver, 0, Qt.AlignBottom)
@@ -356,6 +357,9 @@ class MainWindow(QMainWindow):
         self.auto_update = QCheckBox("Açılışta yeni sürümü denetle")
         self.auto_update.toggled.connect(lambda on: self.c.update({"auto_update": on}))
         sl.addWidget(self.auto_update)
+        if PREVIEW:                         # önizleme kendini güncellemez, Windows açılışına eklenmez
+            for w in (self.autostart, self.auto_update, self.btn_check, self.btn_update):
+                w.hide()
         sl.addSpacing(10)
 
         self.btn_reset_all = QPushButton("Tüm ayarları varsayılana döndür")
@@ -409,7 +413,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ güncelleme
     def check_updates(self, silent=False):
-        if self.update_state["state"] in ("checking", "downloading"):
+        if PREVIEW or self.update_state["state"] in ("checking", "downloading"):
             return
         self.update_state.update(state="checking", silent=silent, error="")
 
@@ -442,6 +446,10 @@ class MainWindow(QMainWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _render_update(self):
+        if PREVIEW:
+            self.update_text.setText("Bu bir önizleme sürümü, kendini güncellemez. Asıl uygulaman ayrı çalışır; "
+                                     "önizlemeyi kapatınca klavyeyi geri alır.")
+            return
         u = self.update_state
         st = u["state"]
         info = u.get("info") or {}

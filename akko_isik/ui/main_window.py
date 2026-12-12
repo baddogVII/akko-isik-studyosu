@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QFrame,
                                QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox,
                                QVBoxLayout, QWidget, QCheckBox, QMessageBox)
 
-from .. import APP_TITLE, PREVIEW, VERSION_LABEL, __version__
+from .. import APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL, __version__
 from ..core import updater
 from ..core.effects import AMBIENT_KEYS, EFFECT_NAMES, EFFECTS
 from ..core.settings import CYCLE
@@ -177,6 +177,7 @@ class MainWindow(QMainWindow):
         title = QLabel(APP_TITLE)
         title.setObjectName("title")
         ver = QLabel(VERSION_LABEL)
+        ver.setToolTip(VERSION_DETAIL)
         ver.setObjectName("version")
         head.addWidget(title)
         head.addWidget(ver, 0, Qt.AlignBottom)
@@ -185,6 +186,8 @@ class MainWindow(QMainWindow):
         self.dot.setFixedSize(9, 9)
         self.status_text = QLabel()
         self.status_text.setObjectName("muted")
+        self.status_text.setMinimumWidth(80)        # uzun durum yazısı pencereyi genişletmesin, kısalsın
+        self.status_text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         head.addWidget(self.dot)
         head.addWidget(self.status_text)
         head.addStretch(1)
@@ -485,6 +488,7 @@ class MainWindow(QMainWindow):
             self._last_status = e.status
             text, col = STATUS.get(e.status, (e.status, theme.MUTED))
             self.status_text.setText(text)
+            self.status_text.setToolTip(text)
             self.dot.setStyleSheet("background:%s;border-radius:4px;" % col)
         tags = (e.idle_active, e.active_effect, self.c.view()["effect"], sim)
         if tags != self._last_tags:

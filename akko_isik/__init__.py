@@ -13,4 +13,5 @@ PREVIEW = CHANNEL == "onizleme"
 # Önizleme kendi adıyla çalışır: ayrı ayar klasörü, ayrı tek kopya kilidi, Windows açılış kaydı yok.
 APP_NAME = MAIN_APP_NAME + ("-Onizleme" if PREVIEW else "")
 APP_TITLE = "Akko Işık Stüdyosu" + (" (Önizleme)" if PREVIEW else "")
-VERSION_LABEL = "v" + __version__ + (" önizleme %s" % BUILD_REF if PREVIEW else "")
+VERSION_LABEL = "v" + __version__ + (" önizleme" if PREVIEW else "")
+VERSION_DETAIL = "Sürüm %s%s" % (__version__, (", önizleme: %s" % BUILD_REF) if PREVIEW else "")

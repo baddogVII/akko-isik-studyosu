@@ -53,6 +53,8 @@ class KeyboardView(QWidget):
     # -- veri
     def set_frame(self, levels, color_hex, dimmed, sim):
         levels = list(levels)
+        if color_hex == "#000000":          # siyah renk = ışık yok
+            dimmed = True
         cycling = color_hex == "dongu"
         if cycling or levels != self.levels or color_hex != self.color or dimmed != self.dimmed or sim != self.sim:
             self.levels, self.color, self.dimmed, self.sim = levels, color_hex, dimmed, sim

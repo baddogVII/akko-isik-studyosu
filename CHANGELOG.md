@@ -3,6 +3,9 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.3a1 (0.0.3a düzeltmesi)
+- Şarj et ve patlat: taşmada 3 kez kırmızı yanıp sönme gerçek klavyede görünmüyordu, düzeltildi.
+
 ## 0.0.3a
 - Renk döngüsü ayrı mod, kayan Gökkuşağı, Nefes, şarj taşmasında kırmızı uyarı, sekmeler, önizleme sürümleri.
   Ayrıntılar: `surum_notlari/v0.0.3a.md`.

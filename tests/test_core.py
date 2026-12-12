@@ -186,11 +186,13 @@ def test_overcharge_flashes_red_three_times(tmp_path):
     e.start()
     time.sleep(0.5)
     e.key_event(5, True)                     # basılı tut, bırakma
-    time.sleep(4.4)
-    colors = [tuple(c[5:8]) for c in fake.commands if c[0] == 0x07 and c[4] == 4]
-    red, black = (255, 0, 0), (0, 0, 0)
-    seq = [c for i, c in enumerate(colors) if i == 0 or c != colors[i - 1]]
-    assert seq[:6] == [red, black] * 3, seq                    # 3 kez kırmızı yanıp söner
+    time.sleep(5.6)
+    sets = [c for c in fake.commands if c[0] == 0x07]
+    assert len(sets) == 3, sets              # müzik modu, bir kez kırmızı, bir kez geri: renk sık değişmez
+    assert tuple(sets[1][4:8]) == (4, 255, 0, 0)
+    frames = fake.frames
+    ups = sum(1 for a, b in zip(frames, frames[1:]) if max(a) < 6 and min(b) == 6)
+    assert ups == 3, ups                     # 3 kez bütün tuşlar yanar
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]       # sonra kendi rengine döner
     e.key_event(5, False)
     e.stop()

@@ -3,6 +3,9 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.3a2 (0.0.3a düzeltmesi)
+- Şarj et ve patlat: kırmızı yanıp sönme daha yavaş ve tek renk değişimiyle; yanıp sönmeler artık kaybolmamalı.
+
 ## 0.0.3a1 (0.0.3a düzeltmesi)
 - Şarj et ve patlat: taşmada 3 kez kırmızı yanıp sönme gerçek klavyede görünmüyordu, düzeltildi.
 

@@ -1,0 +1,126 @@
+"""Windows yardımcıları: genel tuş kancası, boşta kalma süresi, Windows açılışında başlatma."""
+import os
+import sys
+import threading
+
+from .. import APP_NAME
+from .layout import E
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+IS_WIN = sys.platform == "win32"
+
+
+def launch_command(hidden=True):
+    if getattr(sys, "frozen", False):
+        c = '"%s"' % sys.executable
+    else:
+        exe = sys.executable
+        pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        main = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "main.py"))
+        c = '"%s" "%s"' % (pyw if os.path.exists(pyw) else exe, main)
+    return c + (" --gizli" if hidden else "")
+
+
+def get_autostart():
+    if not IS_WIN:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, APP_NAME)
+            return True
+    except OSError:
+        return False
+
+
+def set_autostart(on):
+    if not IS_WIN:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if on:
+                winreg.SetValueEx(k, APP_NAME, 0, winreg.REG_SZ, launch_command())
+            else:
+                try:
+                    winreg.DeleteValue(k, APP_NAME)
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False
+
+
+def idle_seconds():
+    if not IS_WIN:
+        return 0.0
+    import ctypes
+    from ctypes import wintypes
+
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+    li = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
+        return 0.0
+    now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
+    return ((now - li.dwTime) & 0xFFFFFFFF) / 1000.0
+
+
+def start_key_hook(on_key):
+    """Genel düşük seviye klavye kancası. on_key(scan_code, basildi_mi). Tuşlar kaydedilmez."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    WH_KEYBOARD_LL = 13
+    DOWN, UP = (0x100, 0x104), (0x101, 0x105)
+
+    class KBDLLHOOKSTRUCT(ctypes.Structure):
+        _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
+                    ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.c_size_t)]
+
+    LRESULT = ctypes.c_ssize_t
+    HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+    user32.SetWindowsHookExW.argtypes = (ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD)
+    user32.SetWindowsHookExW.restype = wintypes.HHOOK
+    user32.CallNextHookEx.argtypes = (wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+    user32.CallNextHookEx.restype = LRESULT
+    user32.GetMessageW.argtypes = (ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
+    user32.GetMessageW.restype = wintypes.BOOL
+    kernel32.GetModuleHandleW.argtypes = (wintypes.LPCWSTR,)
+    kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+
+    held, ready, state = set(), threading.Event(), {}
+
+    def proc(n_code, w_param, l_param):
+        if n_code == 0:
+            k = ctypes.cast(l_param, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+            if not (k.flags & 0x10):
+                code = (k.scanCode & 0xFF) | (E if k.flags & 0x01 else 0)
+                if w_param in DOWN and code not in held:
+                    held.add(code)
+                    on_key(code, True)
+                elif w_param in UP and code in held:
+                    held.discard(code)
+                    on_key(code, False)
+        return user32.CallNextHookEx(None, n_code, w_param, l_param)
+
+    def loop():
+        state["proc"] = HOOKPROC(proc)
+        state["hook"] = user32.SetWindowsHookExW(WH_KEYBOARD_LL, state["proc"],
+                                                 kernel32.GetModuleHandleW(None), 0)
+        ready.set()
+        if not state["hook"]:
+            return
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+
+    threading.Thread(target=loop, daemon=True, name="tus-kancasi").start()
+    ready.wait(3)
+    if not state.get("hook"):
+        raise RuntimeError("Tuş kancası kurulamadı (hata %d)" % ctypes.get_last_error())

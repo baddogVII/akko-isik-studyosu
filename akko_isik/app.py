@@ -1,0 +1,220 @@
+"""Uygulama girişi: tek kopya, tepsi simgesi, motor, pencere.
+
+Seçenekler:
+  --gizli              pencere açmadan tepside başla (Windows açılışı için)
+  --demo               klavye olmadan, yalnızca önizleme
+  --ekran-goruntusu D  önizleme modunda birkaç ekran görüntüsünü D klasörüne kaydedip çık (CI testi)
+"""
+import argparse
+import logging
+import os
+import sys
+import traceback
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+
+from . import APP_NAME, APP_TITLE, __version__
+from .core import layout, settings as S
+from .core.effects import EFFECTS
+from .core.engine import Controller, Engine
+from .core.winsys import IS_WIN, start_key_hook
+from .ui import theme
+from .ui.main_window import MainWindow
+
+log = logging.getLogger("akko")
+
+
+def _server_name():
+    return "%s-%s" % (APP_NAME, os.environ.get("USERNAME") or os.environ.get("USER") or "kullanici")
+
+
+def _signal_running(msg):
+    """Çalışan bir kopya varsa ona mesaj gönderir ve True döner."""
+    sock = QLocalSocket()
+    sock.connectToServer(_server_name())
+    if sock.waitForConnected(400):
+        sock.write(msg)
+        sock.flush()
+        sock.waitForBytesWritten(400)
+        sock.disconnectFromServer()
+        return True
+    return False
+
+
+def _build_tray(app, win, ctrl):
+    tray = QSystemTrayIcon(theme.app_icon(), app)
+    tray.setToolTip("%s v%s" % (APP_TITLE, __version__))
+    menu = QMenu()
+    act_open = QAction("Pencereyi aç", menu)
+    act_open.triggered.connect(win.show_and_raise)
+    act_power = QAction("", menu)
+    act_power.triggered.connect(lambda: ctrl.update({"enabled": not ctrl.settings["enabled"]}))
+    sub = QMenu("Efekt", menu)
+    group = QActionGroup(sub)
+    group.setExclusive(True)
+    effect_actions = {}
+    for key, name, _, _, _ in EFFECTS:
+        a = QAction(name, sub, checkable=True)
+        a.triggered.connect(lambda _=False, k=key: ctrl.update({"effect": k}))
+        group.addAction(a)
+        sub.addAction(a)
+        effect_actions[key] = a
+    act_quit = QAction("Çıkış", menu)
+    act_quit.triggered.connect(win.quit_requested.emit)
+    menu.addAction(act_open)
+    menu.addAction(act_power)
+    menu.addMenu(sub)
+    menu.addSeparator()
+    menu.addAction(act_quit)
+    tray.setContextMenu(menu)
+
+    def refresh():
+        act_power.setText("Işıkları durdur" if ctrl.settings["enabled"] else "Işıkları başlat")
+        a = effect_actions.get(ctrl.settings["effect"])
+        if a:
+            a.setChecked(True)
+
+    ctrl.listeners.append(lambda: QTimer.singleShot(0, refresh))
+    refresh()
+    tray.activated.connect(lambda reason: win.show_and_raise()
+                           if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick) else None)
+    tray._menu = menu          # çöp toplayıcıdan koru
+    tray.show()
+    return tray
+
+
+def _screenshots(app, win, ctrl, out):
+    """CI için: birkaç durumun ekran görüntüsünü alır ve çıkar."""
+    os.makedirs(out, exist_ok=True)
+    steps = []
+
+    def shot(name):
+        win.grab().save(os.path.join(out, name))
+
+    def kb_shot(name):
+        win.kb.grab().save(os.path.join(out, name))
+
+    steps += [(700, lambda: ctrl.key_event(4, True)), (60, lambda: ctrl.key_event(4, False)),
+              (140, lambda: shot("01_dalga.png")),
+              (10, lambda: ctrl.update({"effect": "ates"})), (1200, lambda: shot("02_ates_turuncu.png")),
+              (10, lambda: ctrl.update({"effect": "okyanus", "colors": {}})),
+              (1500, lambda: kb_shot("03_klavye_okyanus_gokkusagi.png")),
+              (10, lambda: ctrl.update({"sim_on": True})),
+              (10, lambda: ctrl.change({"effect": "bloklar", "colors": {"bloklar": "#9b5cff"}})),
+              (2500, lambda: shot("04_simulasyon.png")),
+              (10, lambda: ctrl.update({"sim_on": False, "enabled": False})),
+              (400, lambda: shot("05_durduruldu.png")),
+              (10, lambda: app.quit())]
+    t = 0
+    for delay, fn in steps:
+        t += delay
+        QTimer.singleShot(t, fn)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--gizli", action="store_true")
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--ekran-goruntusu", metavar="KLASOR")
+    a = ap.parse_args(argv)
+    shots = a.ekran_goruntusu
+
+    d = S.app_dir() if not shots else os.path.abspath(shots)
+    os.makedirs(d, exist_ok=True)
+    logging.basicConfig(filename=os.path.join(d, "log.txt"), level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+    log.info("başlıyor v%s", __version__)
+
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv if argv is None else [sys.argv[0]] + list(argv))
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_TITLE)
+    app.setWindowIcon(theme.app_icon())
+    app.setStyleSheet(theme.QSS)
+    app.setQuitOnLastWindowClosed(False)
+
+    def excepthook(t, v, tb):
+        msg = "".join(traceback.format_exception(t, v, tb))
+        log.error("yakalanmayan hata:\n%s", msg)
+        if shots:
+            with open(os.path.join(d, "hata.txt"), "a", encoding="utf-8") as f:
+                f.write(msg)
+    sys.excepthook = excepthook
+
+    # Tek kopya: zaten çalışıyorsa ona "göster" de ve çık
+    if not shots and _signal_running(b"gizli" if a.gizli else b"goster"):
+        return 0
+    server = None
+    if not shots:
+        QLocalServer.removeServer(_server_name())
+        server = QLocalServer()
+        server.listen(_server_name())
+
+    hid_module = None
+    if not (a.demo or shots) and IS_WIN:
+        try:
+            import hid as hid_module
+        except ImportError:
+            QMessageBox.critical(None, APP_TITLE, "hidapi bulunamadı. Komut satırında şunu çalıştırın:\n\n"
+                                                  "pip install hidapi")
+            return 1
+
+    settings_path = os.path.join(d, "ayarlar.json")
+    cfg = S.clean({}) if shots else S.load(settings_path)
+    engine = Engine(hid_module, cfg, demo=hid_module is None)
+    ctrl = Controller(engine, settings_path)
+    background = (not shots) and QSystemTrayIcon.isSystemTrayAvailable()
+    win = MainWindow(ctrl, background=background)
+
+    if hid_module is not None:
+        def on_key(code, down):
+            col = layout.key_column(code)
+            if col is not None:
+                engine.key_event(col, down)
+        try:
+            start_key_hook(on_key)
+        except RuntimeError as e:
+            log.error(str(e))
+            QMessageBox.warning(None, APP_TITLE, "Tuş yakalama başlatılamadı. Efektler çalışır ama "
+                                                 "tuşlara tepki vermez.\n\n" + str(e))
+
+    quitting = {"done": False}
+
+    def quit_app():
+        if quitting["done"]:
+            return
+        quitting["done"] = True
+        log.info("kapanıyor")
+        win.timer.stop()
+        ctrl.shutdown()                     # motoru durdurur, klavyeyi eski ışığına döndürür
+        if hasattr(win, "tray"):
+            win.tray.hide()
+        app.quit()
+
+    win.quit_requested.connect(quit_app)
+    app.aboutToQuit.connect(lambda: ctrl.shutdown() if not quitting["done"] else None)
+    app.commitDataRequest.connect(lambda _m: quit_app())       # Windows oturumu kapanırken
+
+    if server is not None:
+        def on_conn():
+            sock = server.nextPendingConnection()
+            sock.waitForReadyRead(300)
+            if bytes(sock.readAll()) != b"gizli":
+                win.show_and_raise()
+        server.newConnection.connect(on_conn)
+
+    if background:
+        win.tray = _build_tray(app, win, ctrl)
+    engine.start()
+    if not (a.gizli and background):
+        win.show()
+    if shots:
+        _screenshots(app, win, ctrl, shots)
+    code = app.exec()
+    if not quitting["done"]:
+        ctrl.shutdown()
+    log.info("kapandı")
+    return code

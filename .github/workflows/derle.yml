@@ -1,0 +1,86 @@
+name: Derle ve test et
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: derle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Paketleri kur
+        run: python -m pip install -r requirements.txt pyinstaller pillow pytest
+
+      - name: Çekirdek testleri
+        run: python -m pytest -q tests
+
+      - name: Arayüz ekran görüntüleri (kaynak koddan)
+        timeout-minutes: 3
+        run: python main.py --ekran-goruntusu ekran/kaynak
+
+      - name: Exe simgesi
+        run: python tools/make_icon.py akko.ico
+
+      - name: Exe derle
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name AkkoIsikStudyosu --icon akko.ico --hidden-import hid main.py
+
+      - name: Exe duman testi
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "ekran\exe"
+          $p = Start-Process -FilePath "dist\AkkoIsikStudyosu.exe" -ArgumentList "--ekran-goruntusu", "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "exe zaman aşımına uğradı" }
+          if (-not (Test-Path (Join-Path $out "05_durduruldu.png"))) { throw "exe ekran görüntüsü üretmedi" }
+          "{0:N1} MB" -f ((Get-Item dist\AkkoIsikStudyosu.exe).Length / 1MB) | Tee-Object -FilePath ekran\exe_boyutu.txt
+
+      - name: Ekran görüntülerini ci-ekran dalına koy
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/out
+          cp -r ekran/. /tmp/out/ 2>/dev/null || true
+          cd /tmp/out
+          echo "${{ github.sha }} ${{ github.ref_name }} ${{ job.status }}" > SHA.txt
+          git init -q -b ci-ekran
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "ekran ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-ekran
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AkkoIsikStudyosu-exe
+          path: dist/AkkoIsikStudyosu.exe
+
+      - name: Etiket ile sürüm numarası aynı mı
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: python
+        run: |
+          import sys, akko_isik
+          tag = "${{ github.ref_name }}".lstrip("v")
+          sys.exit(0 if tag == akko_isik.__version__ else f"etiket {tag} != __version__ {akko_isik.__version__}")
+
+      - name: Sürümü yayınla
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AkkoIsikStudyosu.exe
+          body_path: surum_notlari/${{ github.ref_name }}.md
+          prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}

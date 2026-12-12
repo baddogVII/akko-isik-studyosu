@@ -1,0 +1,220 @@
+"""Motor (efekti hesaplar, klavyeye gönderir) ve Denetleyici (ayarlar, simülasyon, kayıt)."""
+import collections
+import logging
+import threading
+import time
+
+from . import settings as S
+from .effects import EFFECTS, MAXLV
+from .protocol import COLS, Keyboard, parse_hex
+from .winsys import get_autostart, idle_seconds, set_autostart
+
+log = logging.getLogger("akko")
+FPS = 30
+
+
+class Lane:
+    """Bir efekt hattı: kendi efekt örnekleri ve sanal saati (klavye ve simülasyon ayrı)."""
+
+    def __init__(self):
+        self.effects = {k: cls() for k, _, _, cls, _ in EFFECTS}
+        self.vt = 0.0
+        self.current = None
+
+    def step(self, key, cfg, dt, events):
+        if key != self.current:
+            self.effects[key].reset()
+            self.current = key
+        eff = self.effects[key]
+        self.vt += dt * cfg["speed"]
+        for col, down in events:
+            (eff.press if down else eff.release)(col, self.vt)
+        raw = eff.frame(self.vt, dt * cfg["speed"])
+        return [max(0, min(MAXLV, int(round(v * cfg["intensity"])))) for v in raw]
+
+
+class Engine(threading.Thread):
+    def __init__(self, hid_module, settings, demo=False, idle_fn=idle_seconds):
+        super().__init__(daemon=True, name="motor")
+        self.demo = demo or hid_module is None
+        self.kb = None if self.demo else Keyboard(hid_module)
+        self.settings = settings
+        self.sim = S.sim_from(settings)
+        self.idle_fn = idle_fn
+        self.kb_lane, self.sim_lane = Lane(), Lane()
+        self.events = collections.deque()
+        self.preview = [0] * COLS
+        self.status = "demo" if self.demo else "araniyor"
+        self.active_effect = settings["effect"]
+        self.preview_effect = settings["effect"]
+        self.color_hex = None
+        self.idle_active = False
+        self._halt = threading.Event()
+        self.stopped = threading.Event()
+
+    def key_event(self, col, down):
+        if 0 <= col < COLS:
+            self.events.append((col, bool(down)))
+
+    def stop(self):
+        self._halt.set()
+        if self.is_alive():
+            self.stopped.wait(3)
+
+    def run(self):
+        last = time.monotonic()
+        connected, next_try = False, 0.0
+        tick = 1.0 / FPS
+        next_t = last
+        try:
+            while not self._halt.is_set():
+                now = time.monotonic()
+                dt, last = min(0.1, now - last), now
+                s, sim = self.settings, self.sim
+                events = []
+                while self.events:
+                    events.append(self.events.popleft())
+
+                key, idle = s["effect"], False
+                if s["idle_on"] and self.idle_fn() >= s["idle_min"] * 60:
+                    key, idle = s["idle_effect"], True
+                self.idle_active = idle
+                self.active_effect = key
+                cols = self.kb_lane.step(key, s, dt, events)
+                kb_hex = s.get("colors", {}).get(key)
+                want = parse_hex(kb_hex)
+                if self.kb is not None and want != self.kb.color:
+                    self.kb.set_color(want)
+
+                if s.get("sim_on"):
+                    self.preview = self.sim_lane.step(sim["effect"], sim, dt, events)
+                    self.preview_effect = sim["effect"]
+                    self.color_hex = sim.get("colors", {}).get(sim["effect"])
+                else:
+                    self.sim_lane.current = None
+                    self.preview = cols
+                    self.preview_effect = key
+                    self.color_hex = kb_hex
+
+                if self.demo:
+                    self.status = "demo"
+                elif not s["enabled"]:
+                    if connected:
+                        self.kb.release()
+                        connected = False
+                    self.status = "durduruldu"
+                else:
+                    if not connected and now >= next_try:
+                        self.status = "araniyor"
+                        try:
+                            connected = self.kb.connect()
+                        except Exception:
+                            log.exception("bağlantı hatası")
+                            connected = False
+                        next_try = time.monotonic() + 2
+                    if connected:
+                        if self.kb.show(cols):
+                            self.status = "bagli"
+                        else:
+                            connected = False
+                            self.status = "araniyor"
+                            next_try = time.monotonic() + 1
+
+                next_t += tick
+                delay = next_t - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                else:
+                    next_t = time.monotonic()
+        except Exception:
+            log.exception("motor hatası")
+        finally:
+            if self.kb is not None:
+                self.kb.release(final=True)
+            self.stopped.set()
+
+
+class Controller:
+    """Arayüzün ve tepsinin konuştuğu tek nokta. version her değişiklikte artar."""
+
+    def __init__(self, engine, settings_path):
+        self.engine = engine
+        self.settings_path = settings_path
+        self.version = 0
+        self.listeners = []
+
+    @property
+    def settings(self):
+        return self.engine.settings
+
+    @property
+    def sim(self):
+        return self.engine.sim
+
+    def _changed(self, save=True):
+        self.version += 1
+        if save:
+            try:
+                S.save(self.settings_path, self.engine.settings)
+            except OSError:
+                log.exception("ayarlar kaydedilemedi")
+        for fn in list(self.listeners):
+            try:
+                fn()
+            except Exception:
+                log.exception("dinleyici hatası")
+
+    def update(self, data):
+        if isinstance(data, dict) and isinstance(data.get("autostart"), bool):
+            set_autostart(data["autostart"])
+        e = self.engine
+        was_sim = e.settings.get("sim_on")
+        e.settings = S.clean(data, e.settings)
+        if e.settings.get("sim_on") and not was_sim:
+            e.sim = S.sim_from(e.settings)
+        self._changed()
+
+    def change(self, patch):
+        """Simülasyondayken efekt/renk/hız/yoğunluk yalnızca simülasyona gider."""
+        if self.settings.get("sim_on") and all(k in S.SIM_KEYS for k in patch):
+            merged = dict(self.settings)
+            merged.update(self.sim)
+            merged.update(patch)
+            self.engine.sim = S.sim_from(S.clean(merged, merged))
+            self._changed(save=False)
+        else:
+            self.update(patch)
+
+    def view(self):
+        """Arayüzde gösterilecek ayarlar (simülasyon açıksa denenenler)."""
+        if self.settings.get("sim_on"):
+            v = dict(self.settings)
+            v.update(self.sim)
+            return v
+        return self.settings
+
+    def sim_differs(self):
+        return any(self.sim[k] != self.settings[k] for k in S.SIM_KEYS)
+
+    def apply_sim(self):
+        s = dict(self.settings)
+        s.update(S.sim_from(self.sim))
+        self.engine.settings = s
+        self._changed()
+
+    def reset_sim(self):
+        self.engine.sim = S.sim_from(self.settings)
+        self._changed(save=False)
+
+    def autostart(self):
+        return get_autostart()
+
+    def key_event(self, col, down):
+        self.engine.key_event(col, down)
+
+    def shutdown(self):
+        self.engine.stop()
+        try:
+            S.save(self.settings_path, self.engine.settings)
+        except OSError:
+            pass

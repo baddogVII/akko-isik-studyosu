@@ -1,0 +1,203 @@
+"""Akko 5075B Plus (VID 3151 / PID 4015, stok RongYuan firmware) USB HID protokolü.
+
+Doğrulanmış kurallar:
+- Vendor arayüzü usage_page 0xFFFF, usage 0x02. 64 bayt feature report, başa rapor kimliği 0x00.
+- 0x0D canlı çerçeve flash'a yazmaz; seviyeler 0..6 (9+ firmware hatası).
+- Müzik modu (20) opt alt yarısı renk bayrağı: 0 klavyenin renkleri, 1 dönen renk döngüsü,
+  2 kırmızı-yeşil, 3 hep kırmızı, 4 VERİLEN RGB, 5+ hiçbir şey çizmez.
+- Eski ayarın bayrağını taşımak çubukları görünmez yapar: music_params() kullan.
+"""
+import threading
+import time
+
+VID, PID = 0x3151, 0x4015
+USAGE_PAGE, USAGE = 0xFFFF, 0x02
+COLS, MAXLV = 16, 6
+MODE_MUSIC1, MODE_MUSIC2, MODE_SPRING = 20, 22, 11
+OPT_DIK = 0
+FLAG_PALETTE, FLAG_COLOR = 0, 4
+FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
+
+
+def music_params(color=None, mode=MODE_MUSIC1, option=OPT_DIK):
+    if color is None:
+        return [mode, 4, 4, (option << 4) | FLAG_PALETTE, 180, 180, 180]
+    r, g, b = (max(0, min(255, int(v))) for v in color)
+    return [mode, 4, 4, (option << 4) | FLAG_COLOR, r, g, b]
+
+
+def parse_hex(text):
+    t = str(text or "").strip().lstrip("#")
+    if len(t) != 6:
+        return None
+    try:
+        return tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return None
+
+
+def _checksum(b, idx):
+    b[idx] = (0xFF - (sum(b[:idx]) & 0xFF)) & 0xFF
+
+
+def cmd(op, args=(), bit8=False):
+    b = [0] * 64
+    b[0] = op
+    for i, a in enumerate(args):
+        b[1 + i] = a
+    _checksum(b, 8 if bit8 else 7)
+    return b
+
+
+def viz_frame(cols):
+    """Dik alt modu: 16 sütun yüksekliği -> 0x0D paketi (bant 1..16)."""
+    b = [0] * 64
+    b[0] = 0x0D
+    _checksum(b, 7)
+    for i, v in enumerate(list(cols)[:COLS]):
+        b[9 + i] = max(0, min(MAXLV, int(v)))
+    return b
+
+
+class Keyboard:
+    """Bağlan (eski ayarı kaydet, müzik moduna geç), canlı çiz, eski ayarı geri yükle."""
+
+    def __init__(self, hid_module):
+        self.hid = hid_module
+        self.dev = None
+        self.saved = None
+        self.color = None
+        self.closed = False
+        self.lock = threading.Lock()
+
+    def _open(self):
+        for d in self.hid.enumerate(VID, PID):
+            if d["usage_page"] == USAGE_PAGE and d["usage"] == USAGE:
+                dev = self.hid.device()
+                dev.open_path(d["path"])
+                return dev
+        return None
+
+    def _drop(self):
+        try:
+            if self.dev is not None:
+                self.dev.close()
+        except Exception:
+            pass
+        self.dev = None
+
+    def _send(self, buf):
+        try:
+            ok = self.dev.send_feature_report(bytes([0x00] + buf)) >= 0
+        except (OSError, ValueError, AttributeError):
+            ok = False
+        if not ok:
+            self._drop()
+        return ok
+
+    def _read_ledparam(self):
+        for _ in range(5):
+            if not self._send(cmd(0x87)):
+                return None
+            time.sleep(0.02)
+            try:
+                r = list(self.dev.get_feature_report(0x00, 65))
+            except (OSError, ValueError):
+                return None
+            r = r[1:] if len(r) == 65 else r
+            if r and r[0] == 0x87:
+                return r[1:8]
+            time.sleep(0.3)
+        return None
+
+    def connect(self):
+        with self.lock:
+            if self.closed:
+                return False
+            try:
+                self.dev = self._open()
+            except OSError:
+                self.dev = None
+            if self.dev is None:
+                return False
+            cur = self._read_ledparam()
+            if cur is None:
+                self._drop()
+                return False
+            if self.saved is None:
+                ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
+                self.saved = list(FALLBACK_PARAMS) if ours else list(cur)
+            ok = self._send(cmd(0x07, music_params(self.color), bit8=True))
+            time.sleep(0.2)
+            return ok
+
+    def set_color(self, color):
+        """Çubuk rengi (None = klavyenin renkleri). Yalnızca değişince çağrılır."""
+        with self.lock:
+            self.color = color
+            if self.closed or self.dev is None:
+                return False
+            return self._send(cmd(0x07, music_params(color), bit8=True))
+
+    def show(self, cols):
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            return self._send(viz_frame(cols))
+
+    def release(self, final=False):
+        with self.lock:
+            if self.closed:
+                return
+            if self.dev is None and self.saved is not None:
+                try:
+                    self.dev = self._open()
+                except OSError:
+                    self.dev = None
+            if self.dev is not None:
+                self._send(viz_frame([0] * COLS))
+                if self.saved is not None and self.dev is not None:
+                    self._send(cmd(0x07, self.saved, bit8=True))
+            self._drop()
+            self.saved = None
+            if final:
+                self.closed = True
+
+
+class FakeHid:
+    """Testler için sahte hid modülü."""
+
+    def __init__(self, ledparam=(1, 3, 4, 0x07, 255, 0, 128)):
+        self.ledparam = list(ledparam)
+        self.frames, self.commands = [], []
+        self.plugged = True
+        fake = self
+
+        class _Dev:
+            def open_path(self, path):
+                pass
+
+            def send_feature_report(self, data):
+                if not fake.plugged:
+                    return -1
+                b = list(data[1:])
+                fake.commands.append(b[:9])
+                if b[0] == 0x07:
+                    fake.ledparam = b[1:8]
+                elif b[0] == 0x0D:
+                    fake.frames.append(b[9:25])
+                return len(data)
+
+            def get_feature_report(self, rid, n):
+                return [0, 0x87] + fake.ledparam + [0] * 56
+
+            def close(self):
+                pass
+
+        self._Dev = _Dev
+
+    def enumerate(self, vid=0, pid=0):
+        return [{"usage_page": USAGE_PAGE, "usage": USAGE, "path": b"fake"}] if self.plugged else []
+
+    def device(self):
+        return self._Dev()

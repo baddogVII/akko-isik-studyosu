@@ -19,11 +19,26 @@ STATUS = {
     "bagli": ("Klavyeye bağlı", theme.OK),
     "araniyor": ("Klavye aranıyor. Kablo takılı ve Cloud Driver kapalı olmalı.", theme.WARN),
     "durduruldu": ("Durduruldu. Klavye kendi ışığında.", theme.MUTED),
-    "demo": ("Önizleme modu. Klavye bağlı değil.", theme.LEGEND),
+    "demo": ("Deneme modu. Klavye bağlı değil.", theme.LEGEND),
     "duraklatildi": ("Duraklatıldı. Klavye şu an önizleme sürümünde.", theme.MUTED),
 }
 PRESETS = [("Kırmızı", "#ff2a2a"), ("Turuncu", "#ff4a1c"), ("Sarı", "#ffc21a"), ("Yeşil", "#2ee06a"),
            ("Turkuaz", "#18d6e0"), ("Mavi", "#2f7bff"), ("Mor", "#9b5cff"), ("Pembe", "#ff4fa3")]
+
+
+class ElidedLabel(QLabel):
+    """Sığmayan yazıyı sonuna "…" koyarak kısaltır; tam metin ipucunda görünür."""
+
+    def setText(self, text):
+        self._full = text
+        self.setToolTip(text)
+        super().setText(text)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        text = self.fontMetrics().elidedText(getattr(self, "_full", self.text()), Qt.ElideRight, self.width())
+        p.drawText(self.rect(), int(self.alignment()) | int(Qt.AlignVCenter), text)
 
 
 class ToggleSwitch(QAbstractButton):
@@ -184,7 +199,7 @@ class MainWindow(QMainWindow):
         head.addSpacing(10)
         self.dot = QLabel()
         self.dot.setFixedSize(9, 9)
-        self.status_text = QLabel()
+        self.status_text = ElidedLabel()
         self.status_text.setObjectName("muted")
         self.status_text.setMinimumWidth(80)        # uzun durum yazısı pencereyi genişletmesin, kısalsın
         self.status_text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -488,7 +503,6 @@ class MainWindow(QMainWindow):
             self._last_status = e.status
             text, col = STATUS.get(e.status, (e.status, theme.MUTED))
             self.status_text.setText(text)
-            self.status_text.setToolTip(text)
             self.dot.setStyleSheet("background:%s;border-radius:4px;" % col)
         tags = (e.idle_active, e.active_effect, self.c.view()["effect"], sim)
         if tags != self._last_tags:

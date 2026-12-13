@@ -2,7 +2,7 @@ name: Derle ve test et
 
 on:
   push:
-    branches: ["**"]          # her dal derlenir ve test edilir; onizleme/* önizleme, main sürüm yayınlar
+    branches: ["**"]          # her dal derlenir ve test edilir; onizleme/* önizleme exe'si üretir, main sürüm yayınlar
   workflow_dispatch:
 
 permissions:
@@ -61,6 +61,9 @@ jobs:
         run: |
           mkdir -p /tmp/out
           cp -r ekran/. /tmp/out/ 2>/dev/null || true
+          # Önizleme exe'si GitHub sürümlerinde yayınlanmaz; yalnızca bu teknik dalda taşınır
+          case "${{ github.ref }}" in refs/heads/onizleme/*)
+            cp dist/AkkoIsikStudyosu.exe /tmp/out/AkkoIsikStudyosu-Onizleme.exe 2>/dev/null || true;; esac
           cd /tmp/out
           echo "${{ github.sha }} ${{ github.ref_name }} ${{ job.status }}" > SHA.txt
           git init -q -b ci-ekran
@@ -75,17 +78,12 @@ jobs:
           name: AkkoIsikStudyosu-exe
           path: dist/AkkoIsikStudyosu.exe
 
-      - name: Önizlemeyi yayınla (yalnızca onizleme/ ile başlayan dallar)
+      - name: Eski önizleme sürümünü kaldır (önizlemeler artık GitHub'da yayınlanmıyor)
         if: startsWith(github.ref, 'refs/heads/onizleme/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp dist/AkkoIsikStudyosu.exe dist/AkkoIsikStudyosu-Onizleme.exe
-          gh release delete onizleme --cleanup-tag --yes || true
-          gh release create onizleme dist/AkkoIsikStudyosu-Onizleme.exe --prerelease --target "${{ github.sha }}" \
-            --title "Önizleme: ${{ github.ref_name }}" \
-            --notes "Yayınlanmamış önizleme (${{ github.ref_name }}, ${GITHUB_SHA::7}). Asıl uygulamandan ayrı çalışır, ayarlarını ayrı tutar ve kendini güncellemez."
+        run: gh release delete onizleme --cleanup-tag --yes || true
 
       - name: Bu sürüm yayınlanmış mı
         id: surum

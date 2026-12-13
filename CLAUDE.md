@@ -5,9 +5,9 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
 
 ## Değişiklik akışı
 1. Bir ekleme ya da değişiklik yapmadan önce kullanıcıya sor: **önizleme oluşturulsun mu, yoksa doğrudan yayına mı hazırlansın?** Önizlemeyi kendiliğinden oluşturma.
-2. Önizleme istenirse: `onizleme/<konu>` dalında çalış. CI bu dallardan `onizleme` etiketli ön sürümü (`AkkoIsikStudyosu-Onizleme.exe`) yayınlar.
-   Kullanıcıya ekran görüntüsünü ve şu bağlantıyı gönder:
-   https://github.com/baddogVII/akko-isik-studyosu/releases/download/onizleme/AkkoIsikStudyosu-Onizleme.exe
+2. Önizleme istenirse: `onizleme/<konu>` dalında çalış. Önizleme GitHub sürümlerinde **yayınlanmaz**.
+   CI exe'yi `ci-ekran` dalına `AkkoIsikStudyosu-Onizleme.exe` olarak koyar; oradan al ve kullanıcıya
+   ekran görüntüsüyle birlikte doğrudan bu sohbetten gönder (SendUserFile). Bağlantı paylaşma.
 3. Önizleme istenmezse: `gelistirme/<konu>` dalında çalış. CI derler ve test eder, hiçbir şey yayınlamaz.
 4. **Yalnızca kullanıcı "yayınla" deyince yayınla:** sürüm numarasını artır (`akko_isik/__init__.py`),
    `surum_notlari/vX.md` ve `CHANGELOG.md` ekle, dalı `main`e ileri sararak birleştir ve gönder.

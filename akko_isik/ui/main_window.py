@@ -75,38 +75,36 @@ class ToggleSwitch(QAbstractButton):
 
 
 class EffectCard(QFrame):
+    """Listede tek satır: efektin adı. Seçilince ayrıntıları (açıklama ve ayarlar) altında açılır."""
     clicked = Signal(str)
 
-    def __init__(self, key, name, desc, parent=None):
+    def __init__(self, key, name, parent=None):
         super().__init__(parent)
         self.key = key
         self.setObjectName("effect")
         self.setProperty("selected", False)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 8, 10, 9)
-        lay.setSpacing(2)
-        row = QHBoxLayout()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(12, 7, 12, 7)
         row.setSpacing(6)
         self.name = QLabel(name)
         self.name.setObjectName("effName")
         self.tag = QLabel("")
         self.tag.hide()
+        self.arrow = QLabel("\u25B8")
+        self.arrow.setObjectName("effArrow")
         row.addWidget(self.name)
         row.addWidget(self.tag)
         row.addStretch(1)
-        lay.addLayout(row)
-        d = QLabel(desc)
-        d.setObjectName("effDesc")
-        d.setWordWrap(True)
-        lay.addWidget(d)
-        for w in (self.name, self.tag, d):
+        row.addWidget(self.arrow)
+        for w in (self.name, self.tag, self.arrow):
             w.setAttribute(Qt.WA_TransparentForMouseEvents)
 
     def set_selected(self, on):
         if self.property("selected") != on:
             self.setProperty("selected", on)
+            self.arrow.setText("\u25BE" if on else "\u25B8")
             self.style().unpolish(self)
             self.style().polish(self)
             for w in self.findChildren(QLabel):
@@ -261,41 +259,39 @@ class MainWindow(QMainWindow):
         self.hint = _small("", "hint")
         el.addWidget(self.hint)
 
-        # Alt bölüm
+        # Alt bölüm: iki sütunda efekt adları; seçilen efektin ayrıntıları kendi satırının altında açılır
         lower = QHBoxLayout()
         lower.setSpacing(30)
-        left = QVBoxLayout()
-        left.setSpacing(8)
         self.cards = {}
+        self.columns = {}
         for group, title_ in (("tepki", "Tuşa basınca"), ("kendi", "Kendi kendine")):
-            left.addWidget(_h2(title_))
-            grid = QGridLayout()
-            grid.setHorizontalSpacing(14)
-            grid.setVerticalSpacing(2)
-            items = [e for e in EFFECTS if e[4] == group]
-            for i, (key, name, desc, _, _) in enumerate(items):
-                card = EffectCard(key, name, desc)
+            col = QVBoxLayout()
+            col.setSpacing(0)
+            col.addWidget(_h2(title_))
+            col.addSpacing(6)
+            for key, name, desc, _, g in EFFECTS:
+                if g != group:
+                    continue
+                card = EffectCard(key, name)
                 card.clicked.connect(lambda k: self.c.change({"effect": k}))
                 self.cards[key] = card
-                grid.addWidget(card, i // 2, i % 2)
-            grid.setColumnStretch(0, 1)
-            grid.setColumnStretch(1, 1)
-            left.addLayout(grid)
-            left.addSpacing(10)
-        left.addStretch(1)
-        lower.addLayout(left, 1)
+                col.addWidget(card)
+            col.addStretch(1)
+            self.columns[group] = col
+            lower.addLayout(col, 1)
+        self.groups = {e[0]: e[4] for e in EFFECTS}
+        self.descs = {e[0]: e[2] for e in EFFECTS}
+        self._details_for = None
 
         settings = QFrame()
-        settings.setObjectName("settings")
-        settings.setFixedWidth(330)
+        settings.setObjectName("details")
+        self.details = settings
         sl = QVBoxLayout(settings)
-        sl.setContentsMargins(26, 0, 0, 0)
+        sl.setContentsMargins(15, 4, 16, 14)
         sl.setSpacing(8)
-        self.effect_title = _h2("")
-        sl.addWidget(self.effect_title)
-        self.color_for = _small("Bu ayarlar yalnızca bu efekt için geçerli.")
-        sl.addWidget(self.color_for)
-        sl.addSpacing(4)
+        self.effect_desc = _small("", "effDesc")
+        sl.addWidget(self.effect_desc)
+        sl.addSpacing(2)
         self.anim_label = QLabel("Animasyon")
         sl.addWidget(self.anim_label)
         self.anim_box = QComboBox()
@@ -359,8 +355,6 @@ class MainWindow(QMainWindow):
         self.btn_reset_effect = QPushButton("Bu efekti varsayılana döndür")
         self.btn_reset_effect.clicked.connect(lambda: self.c.reset_effect())
         sl.addWidget(self.btn_reset_effect, 0, Qt.AlignLeft)
-        sl.addStretch(1)
-        lower.addWidget(settings, 0, Qt.AlignTop)
         gl.addWidget(_h2("Genel"))
 
         self.idle_on = QCheckBox("Bilgisayar boştayken ekran koruyucuya geç")
@@ -410,6 +404,10 @@ class MainWindow(QMainWindow):
         self.btn_reset_all = QPushButton("Tüm ayarları varsayılana döndür")
         self.btn_reset_all.clicked.connect(self.confirm_reset_all)
         gl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
+        gl.addSpacing(10)
+        gl.addWidget(_h2("Klavyenin kendi ışık ayarı"))
+        self.own_mode = _small("")
+        gl.addWidget(self.own_mode)
         gl.addSpacing(10)
         gl.addWidget(_small("Bu program klavyenin belleğine yazmaz, her şey canlı çizilir."))
         gl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
@@ -558,6 +556,9 @@ class MainWindow(QMainWindow):
             self._seen_version = self.c.version
             self.refresh()
         self._render_update()
+        own = self._own_mode_text()
+        if own != self.own_mode.text():
+            self.own_mode.setText(own)
 
     def refresh(self):
         s, v = self.c.settings, self.c.view()
@@ -582,7 +583,7 @@ class MainWindow(QMainWindow):
                 sl.blockSignals(False)
                 out.setText("%d%%" % sl.value())
         cur = (v.get("colors") or {}).get(v["effect"])
-        self.effect_title.setText(EFFECT_NAMES[v["effect"]])
+        self._place_details(v["effect"])
         self.btn_palette.setChecked(cur is None)
         self.btn_cycle.setChecked(cur == CYCLE)
         is_preset = False
@@ -590,12 +591,12 @@ class MainWindow(QMainWindow):
             on = hex_ == cur
             is_preset |= on
             b.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
-                            % (hex_, theme.TEXT if on else theme.BG))
+                            % (hex_, theme.TEXT if on else theme.PLATE))
         custom_on = cur is not None and cur != CYCLE and not is_preset
         bg = cur if custom_on else ("qconicalgradient(cx:0.5, cy:0.5, angle:0, stop:0 #ff4a4a, stop:0.2 #ffd24a,"
                                     " stop:0.4 #4aff7a, stop:0.6 #4ad8ff, stop:0.8 #7a4aff, stop:1 #ff4a4a)")
         self.btn_custom.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
-                                      % (bg, theme.TEXT if custom_on else theme.BG))
+                                      % (bg, theme.TEXT if custom_on else theme.PLATE))
         self.color_note.setText(
             "Renkleri klavye kendisi sürekli döndürür. Önizlemedeki döngü temsilidir." if cur == CYCLE else
             "Çubuklar bu renkte, tek renk çizilir." if cur else
@@ -634,6 +635,27 @@ class MainWindow(QMainWindow):
             "Pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder. "
             "Tamamen kapatmak için simgeye sağ tıklayıp Çıkış'ı seç." if self.background else
             "Pencereyi kapatınca klavye eski ışığına döner.")
+
+    def _place_details(self, key):
+        if self._details_for == key:
+            return
+        col = self.columns[self.groups[key]]
+        for c in self.columns.values():
+            c.removeWidget(self.details)
+        col.insertWidget(col.indexOf(self.cards[key]) + 1, self.details)
+        self.details.show()
+        self.effect_desc.setText(self.descs[key])
+        self._details_for = key
+
+    def _own_mode_text(self):
+        kb = getattr(self.c.engine, "kb", None)
+        p = getattr(kb, "saved", None)
+        if not p:
+            return ("Klavyeye bağlanınca, uygulama açılmadan önce klavyede seçili olan ışık modunun "
+                    "değerleri burada görünür.")
+        return ("Mod %d, hız %d, parlaklık %d, seçenek %d (0x%02X), renk %d, %d, %d. "
+                "Klavyenin kendi modlarını uygulamaya eklemek için bu satırı paylaşabilirsin."
+                % (p[0], p[1], p[2], p[3], p[3], p[4], p[5], p[6]))
 
     # ------------------------------------------------------------------ pencere
     def show_and_raise(self):

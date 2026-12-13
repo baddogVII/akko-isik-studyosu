@@ -16,8 +16,7 @@ CYCLE = "dongu"
 SIM_KEYS = ("effect", "per", "colors")                 # simülasyonda denenen ayarlar
 EFFECT_DEFAULT = {"speed": 1.0, "intensity": 1.0}
 LIMITS = {"speed": (0.3, 2.5), "intensity": (0.4, 1.5)}
-DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff",
-                  "yagmur": "#59b8ff"}
+DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff"}
 SCHEMA = 2              # ayar dosyası biçimi: 1 = 0.0.1a, (yok) = 0.0.2a, 2 = 0.0.3a
 
 DEFAULTS = {

@@ -1,5 +1,6 @@
 """Efektler. frame(t, dt) 16 sütun için 0..6 arası yükseklik döndürür (ondalıklı olabilir).
-Her efekt tuş basışlarına press/release ile tepki verebilir. Qt kullanmaz."""
+"Tuşa basınca" efektleri tuş basışlarına press/release ile tepki verir;
+"kendi kendine" efektler tuşlara tepki vermez. Qt kullanmaz."""
 import math
 import random
 
@@ -207,12 +208,6 @@ class Ates(Effect):
         self.flare = [0.0] * COLS
         self.base = [1.8 + 2.0 * math.exp(-((i - 7.5) / 5) ** 2) for i in range(COLS)]
 
-    def press(self, col, t):
-        self.flare[col] += 2.5
-        for c in (col - 1, col + 1):
-            if 0 <= c < COLS:
-                self.flare[c] += 1.2
-
     def frame(self, t, dt):
         if random.random() < dt * 1.5:
             self.flare[random.randrange(COLS)] += 2
@@ -229,10 +224,6 @@ class Okyanus(Effect):
     def reset(self):
         self.big = []
         self.next_big = None
-
-    def press(self, col, t):
-        # tuş: o noktadan iki yana küçük dalgalar (en fazla 6 tane aynı anda)
-        self.big = (self.big + [(col, t, 1, 1.4), (col, t, -1, 1.4)])[-8:]
 
     def frame(self, t, dt):
         if self.next_big is None:
@@ -251,36 +242,6 @@ class Okyanus(Effect):
         return h
 
 
-class Yagmur(Effect):
-    def reset(self):
-        self.impacts = []
-
-    def press(self, col, t):
-        self.impacts.append((col, t, 5.5))
-
-    def frame(self, t, dt):
-        rate = 3 + 20 * max(0.0, math.sin(2 * math.pi * t / 24)) ** 3
-        n = rate * dt
-        while n > 0:
-            if random.random() < min(1.0, n):
-                self.impacts.append((random.randrange(COLS), t, random.uniform(2.5, 5)))
-            n -= 1
-        h = [0.0] * COLS
-        keep = []
-        for col, t0, amp in self.impacts:
-            age = t - t0
-            if age > 0.6:
-                continue
-            keep.append((col, t0, amp))
-            h[col] += amp * math.exp(-age / 0.12)
-            s = amp * 0.45 * math.exp(-((age - 0.09) / 0.06) ** 2)
-            for c in (col - 1, col + 1):
-                if 0 <= c < COLS:
-                    h[c] += s
-        self.impacts = keep[-200:]
-        return h
-
-
 class Bloklar(Effect):
     FALL, STEP = 0.28, 0.5
 
@@ -294,10 +255,6 @@ class Bloklar(Effect):
         w = random.choice((1, 1, 2, 2, 3, 4))
         x = random.randint(0, COLS - w) if col is None else max(0, min(COLS - w, col - w // 2))
         self.piece = (x, w, max(self.hts[x:x + w]) + 1, t)
-
-    def press(self, col, t):
-        if self.state == "play" and self.piece is None:
-            self._spawn(t, col)
 
     def frame(self, t, dt):
         if self.t_next is None:
@@ -354,73 +311,27 @@ class Cylon(Effect):
         return list(self.trail)
 
 
-class RenkDongusu(Effect):
-    """Bütün klavye yanık; renkleri klavyenin kendi döngüsü (renk 'Renk döngüsü') çevirir.
-    Tuşa basınca o sütun kısa bir an söner ve yeniden dolar."""
-
-    def reset(self):
-        self.dips = []
-
-    def press(self, col, t):
-        self.dips = (self.dips + [(col, t)])[-30:]
+class TumTuslar(Effect):
+    """Bütün tuşlar yanık; renkleri klavye seçer (Gökkuşağı) ya da döndürür (Renk döngüsü)."""
 
     def frame(self, t, dt):
-        h = [float(MAXLV)] * COLS
-        keep = []
-        for col, t0 in self.dips:
-            age = t - t0
-            if age > 0.6:
-                continue
-            keep.append((col, t0))
-            for i in range(COLS):
-                d = abs(i - col)
-                h[i] = min(h[i], MAXLV - MAXLV * math.exp(-(d / 0.8) ** 2) * (1 - age / 0.6))
-        self.dips = keep
-        return h
+        return [float(MAXLV)] * COLS
 
 
-class Gokkusagi(Effect):
-    """Klavyenin kendi gökkuşağı renkleri üzerinde animasyonlar.
-    Renkler sütunlara sabit olduğundan hareket, ışığın yüksekliğiyle verilir."""
-    ANIMS = [("kayan", "Soldan sağa kayan")]
+class RenkDongusu(TumTuslar):
+    pass
 
-    def reset(self):
-        self.pulses = []
 
-    def press(self, col, t):
-        self.pulses = (self.pulses + [(col, t)])[-12:]
-
-    def frame(self, t, dt):
-        # Soldan sağa akan dalga: tepe noktaları sağa doğru kayar
-        h = [3.6 + 2.4 * math.sin(2 * math.pi * (i / COLS - 0.45 * t)) for i in range(COLS)]
-        keep = []
-        for col, t0 in self.pulses:                 # tuş: o noktadan sağa koşan parlak tepe
-            age = t - t0
-            if age > 1.6:
-                continue
-            keep.append((col, t0))
-            x = col + 11 * age
-            for i in range(COLS):
-                h[i] = max(h[i], MAXLV * math.exp(-((i - x) / 1.1) ** 2) * (1 - age / 1.6))
-        self.pulses = keep
-        return h
+class Gokkusagi(TumTuslar):
+    pass
 
 
 class Nefes(Effect):
     """Klavye yavaşça alttan dolup boşalır (nefes alıp verme)."""
 
-    def reset(self):
-        self.kick = None
-
-    def press(self, col, t):
-        self.kick = t
-
     def frame(self, t, dt):
         phase = 0.5 - 0.5 * math.cos(2 * math.pi * t / 4.0)        # 4 sn'lik nefes
-        lv = 0.4 + (MAXLV - 0.4) * phase ** 1.4
-        if self.kick is not None and t - self.kick < 0.5:            # tuş: kısa derin nefes
-            lv = max(lv, MAXLV * (1 - (t - self.kick) / 0.5))
-        return [lv] * COLS
+        return [0.4 + (MAXLV - 0.4) * phase ** 1.4] * COLS
 
 
 # anahtar, ad, açıklama, sınıf, grup
@@ -430,14 +341,13 @@ EFFECTS = [
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
-    ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri üzerinde soldan sağa akan ışık.", Gokkusagi, "kendi"),
-    ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkler sürekli döner. Tuşa basınca o sütun bir an söner.",
+    ("gokkusagi", "Gökkuşağı", "Bütün tuşlar klavyenin gökkuşağı renklerinde yanar.", Gokkusagi, "kendi"),
+    ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkler sürekli döner.",
      RenkDongusu, "kendi"),
     ("nefes", "Nefes", "Klavye yavaşça alttan dolup boşalır, nefes alıp verir gibi.", Nefes, "kendi"),
-    ("ates", "Ateş", "Alttan titreyen alevler. Yazdıkça alev harlanır.", Ates, "kendi"),
+    ("ates", "Ateş", "Alttan titreyen, arada bir harlanan alevler.", Ates, "kendi"),
     ("okyanus", "Okyanus", "Üst üste binen dalgalar, arada bir büyük dalga.", Okyanus, "kendi"),
-    ("yagmur", "Yağmur", "Rastgele damlalar ve ara sıra bastıran sağanak.", Yagmur, "kendi"),
-    ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir. Tuşla blok bırakabilirsin.",
+    ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir.",
      Bloklar, "kendi"),
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
 ]

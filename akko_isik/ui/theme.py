@@ -44,7 +44,12 @@ QFrame#effect:hover {{ background: {PLATE}; }}
 QFrame#effect[selected="true"] {{ background: {PLATE}; border-left-color: {ROSE}; }}
 QFrame#effect QLabel#effName {{ font-family: "{DISPLAY_FONT}"; font-size: 11pt; font-weight: 600; }}
 QFrame#effect[selected="true"] QLabel#effName {{ color: {ROSE}; }}
-QFrame#effect QLabel#effDesc {{ color: {MUTED}; font-size: 9pt; }}
+QFrame#effect[selected="true"] {{ border-bottom-right-radius: 0; }}
+QFrame#effect QLabel#effArrow {{ color: {LEGEND}; font-size: 9pt; }}
+QFrame#effect[selected="true"] QLabel#effArrow {{ color: {ROSE}; }}
+QLabel#effDesc {{ color: {MUTED}; font-size: 9pt; }}
+QFrame#details {{ background: {PLATE}; border: none; border-left: 3px solid {ROSE};
+                  border-bottom-right-radius: 8px; margin-bottom: 6px; }}
 
 QTabWidget::pane {{ border: none; }}
 QTabBar {{ qproperty-drawBase: 0; }}
@@ -55,7 +60,6 @@ QTabBar::tab:hover {{ color: {TEXT}; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom-color: {ROSE}; }}
 QFrame#simbar {{ background: {PLATE}; border-left: 3px solid {GOLD}; border-top-right-radius: 10px;
                  border-bottom-right-radius: 10px; }}
-QFrame#settings {{ border: none; border-left: 1px solid {LINE}; }}
 
 QSlider::groove:horizontal {{ height: 4px; background: {LINE}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {ROSE}; border-radius: 2px; }}

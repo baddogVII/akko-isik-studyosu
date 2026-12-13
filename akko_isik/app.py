@@ -97,7 +97,7 @@ def _screenshots(app, win, ctrl, out):
     def kb_shot(name):
         win.kb.grab().save(os.path.join(out, name))
 
-    steps += [(900, lambda: shot("00_gokkusagi_kayan.png")),
+    steps += [(900, lambda: shot("00_gokkusagi.png")),
               (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
               (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),
               (10, lambda: ctrl.update({"effect": "sarj"})),

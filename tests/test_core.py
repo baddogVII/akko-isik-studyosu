@@ -83,7 +83,7 @@ def test_per_effect_speed_and_resets(tmp_path):
     e.start()
     time.sleep(0.6)
     assert e.active_effect == "gokkusagi" and fake.ledparam == [20, 4, 4, 0, 180, 180, 180]   # klavyenin renkleri
-    assert len(set(fake.frames[-1])) > 1                                                       # kayan dalga
+    assert all(v == 6 for v in fake.frames[-1])                                                # bütün tuşlar yanık
     c.update({"effect": "renk_dongusu"})
     time.sleep(0.3)
     assert fake.ledparam == [20, 4, 4, 1, 180, 180, 180] and all(v == 6 for v in fake.frames[-1])
@@ -170,14 +170,38 @@ def test_paused_engine_releases_keyboard():
     e.stop()
 
 
-def test_rainbow_moves_left_to_right():
-    from akko_isik.core.effects import Gokkusagi
-    g = Gokkusagi()
-    a, b = g.frame(0.0, 0), g.frame(0.2, 0)
-    peak = lambda f: max(range(16), key=lambda i: f[i])
-    assert (peak(b) - peak(a)) % 16 in (1, 2, 3, 4)        # tepe sağa kaydı
-    assert S.effect_cfg(S.defaults(), "gokkusagi")["anim"] == "kayan"
-    assert S.clean({"per": {"gokkusagi": {"anim": "yok"}}})["per"] == {}
+def test_ambient_effects_ignore_keys():
+    import random
+    from akko_isik.core.effects import AMBIENT_KEYS, EFFECTS
+    for key, _, _, cls, _ in EFFECTS:
+        if key not in AMBIENT_KEYS:
+            continue
+        random.seed(5)
+        a, t = cls(), 0.0
+        for _ in range(60):
+            fa = a.frame(t, 1 / 30)
+            t += 1 / 30
+        random.seed(5)
+        b, t = cls(), 0.0
+        for n in range(60):
+            if n % 7 == 0:
+                b.press(n % 16, t)
+                b.release(n % 16, t)
+            fb = b.frame(t, 1 / 30)
+            t += 1 / 30
+        assert fa == fb, key                                  # tuşa basmak hiçbir şeyi değiştirmez
+
+
+def test_rainbow_lights_all_keys_and_rain_removed(tmp_path):
+    from akko_isik.core.effects import EFFECT_KEYS, Gokkusagi
+    assert Gokkusagi().frame(1.0, 0) == [6.0] * 16
+    assert "yagmur" not in EFFECT_KEYS
+    assert S.clean({"per": {"gokkusagi": {"anim": "kayan"}}})["per"] == {}
+    p = tmp_path / "a.json"
+    p.write_text(json.dumps({"schema": 2, "effect": "yagmur", "idle_effect": "yagmur",
+                             "colors": {"yagmur": "#59b8ff"}}), encoding="utf-8")
+    s = S.load(str(p))
+    assert s["effect"] == "gokkusagi" and s["idle_effect"] == "ates" and "yagmur" not in s["colors"]
 
 
 def test_overcharge_flashes_red_three_times(tmp_path):
@@ -191,7 +215,7 @@ def test_overcharge_flashes_red_three_times(tmp_path):
     assert len(sets) == 3, sets              # müzik modu, bir kez kırmızı, bir kez geri: renk sık değişmez
     assert tuple(sets[1][4:8]) == (4, 255, 0, 0)
     frames = fake.frames
-    ups = sum(1 for a, b in zip(frames, frames[1:]) if max(a) < 6 and min(b) == 6)
+    ups = sum(1 for a, b in zip(frames, frames[1:]) if min(a) < 6 and min(b) == 6)
     assert ups == 3, ups                     # 3 kez bütün tuşlar yanar
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]       # sonra kendi rengine döner
     e.key_event(5, False)

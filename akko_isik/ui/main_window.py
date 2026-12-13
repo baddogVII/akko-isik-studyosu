@@ -404,20 +404,32 @@ class MainWindow(QMainWindow):
         self.akko_col = QVBoxLayout(acolw)
         self.akko_col.setContentsMargins(0, 0, 0, 0)
         self.akko_col.setSpacing(8)
-        self.akko_col.addWidget(_h2("Mod"))
-        self.akko_box = QComboBox()
-        self.akko_box.setMaxVisibleItems(24)
-        for group, title_ in (("tepki", "Tuşa basınca"), ("kendi", "Kendi kendine")):
-            self.akko_box.addItem(title_, None)
-            self.akko_box.model().item(self.akko_box.count() - 1).setEnabled(False)
+        boxes = QHBoxLayout()
+        boxes.setSpacing(16)
+        self.akko_boxes = {}
+        for group, title_ in (("kendi", "Kendi kendine"), ("tepki", "Tuşa basınca")):
+            bcol = QVBoxLayout()
+            bcol.setSpacing(6)
+            bcol.addWidget(_h2(title_))
+            box = QComboBox()
+            box.setMaxVisibleItems(20)
+            box.addItem("Seç…", None)
             for m in AKKO_MODES:
-                if m[4] == group:
-                    self.akko_box.addItem("    " + m[1], akko_key(m[0]))
-                    self.groups[akko_key(m[0])] = ("akko", group)
-                    self.descs[akko_key(m[0])] = m[2]
-        self.akko_box.activated.connect(
-            lambda i: self.akko_box.itemData(i) and self.c.change({"effect": self.akko_box.itemData(i)}))
-        self.akko_col.addWidget(self.akko_box)
+                if m[4] != group:
+                    continue
+                k = akko_key(m[0])
+                self.groups[k] = ("akko", group)
+                self.descs[k] = m[2]
+                if AKKO[k]["off"]:
+                    box.addItem(m[1] + " (şimdilik kapalı)", None)
+                    box.model().item(box.count() - 1).setEnabled(False)
+                else:
+                    box.addItem(m[1], k)
+            box.activated.connect(lambda i, b=box: b.itemData(i) and self.c.change({"effect": b.itemData(i)}))
+            bcol.addWidget(box)
+            boxes.addLayout(bcol, 1)
+            self.akko_boxes[group] = box
+        self.akko_col.addLayout(boxes)
         self.akko_col.addSpacing(4)
         ah.addWidget(acolw, 1, Qt.AlignTop)
         ah.addStretch(1)
@@ -902,7 +914,8 @@ class MainWindow(QMainWindow):
 
     def _refresh_akko(self, key):
         m, it = AKKO[key], self.c.akko_item(key)
-        self.akko_box.setCurrentIndex(self.akko_box.findData(key))
+        for box in self.akko_boxes.values():
+            box.setCurrentIndex(max(0, box.findData(key)))
         self.akko_desc.setText(m["desc"])
         self.akko_sub.blockSignals(True)
         self.akko_sub.clear()

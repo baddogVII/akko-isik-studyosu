@@ -18,7 +18,7 @@ DISPLAY_FONT = "Bahnschrift"
 BODY_FONT = "Segoe UI"
 
 QSS = f"""
-QMainWindow, QWidget#content, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {BG}; }}
+QMainWindow, QDialog, QWidget#content, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {BG}; }}
 QWidget {{ color: {TEXT}; font-family: "{BODY_FONT}"; font-size: 10pt; }}
 QLabel {{ background: transparent; }}
 QLabel#title {{ font-family: "{DISPLAY_FONT}"; font-size: 19pt; font-weight: 600; }}

@@ -91,10 +91,20 @@ def _build_tray(app, win, ctrl):
     return tray
 
 
+def _open_color_dialog(win):
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+    dlg = QColorDialog(QColor("#ff2a2a"), win)
+    dlg.setWindowTitle("Renk seç")
+    dlg.show()
+    return dlg
+
+
 def _screenshots(app, win, ctrl, out):
     """CI için: birkaç durumun ekran görüntüsünü alır ve çıkar."""
     os.makedirs(out, exist_ok=True)
     steps = []
+    held = {}
 
     def shot(name):
         win.grab().save(os.path.join(out, name))
@@ -123,6 +133,9 @@ def _screenshots(app, win, ctrl, out):
               (700, lambda: shot("05b_akkorgb.png")),
               (10, lambda: win.stack.grab().save(os.path.join(out, "05c_akkorgb_ayrintilar.png"))),
               (10, lambda: ctrl.update({"effect": "akko_11"})), (900, lambda: shot("05d_akkorgb_akan_nehir.png")),
+              (10, lambda: win.stack.grab().save(os.path.join(out, "05e_akkorgb_listeler.png"))),
+              (10, lambda: held.update(dlg=_open_color_dialog(win))),
+              (500, lambda: (held["dlg"].grab().save(os.path.join(out, "05f_renk_secici.png")), held["dlg"].close())),
               (10, lambda: win.tabs.setCurrentIndex(1)), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
               (10, lambda: ctrl.start_experiment("hizli")), (7500, lambda: shot("06b_deneysel_hizli_renk.png")),
               (10, lambda: ctrl.stop_experiment()),
@@ -152,6 +165,18 @@ def _screenshots(app, win, ctrl, out):
     run(0)
 
 
+def _install_turkish(app):
+    """Qt'nin kendi pencereleri (renk seçici, sorular) Türkçe görünsün; çeviri dosyası yoksa İngilizce kalır."""
+    try:
+        from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+        tr = QTranslator(app)
+        if tr.load(QLocale("tr_TR"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            app.installTranslator(tr)
+            app._tr = tr
+    except Exception:
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--gizli", action="store_true")
@@ -172,6 +197,7 @@ def main(argv=None):
     app.setApplicationDisplayName(APP_TITLE)
     app.setWindowIcon(theme.app_icon())
     app.setStyleSheet(theme.QSS)
+    _install_turkish(app)
     app.setQuitOnLastWindowClosed(False)
 
     def excepthook(t, v, tb):

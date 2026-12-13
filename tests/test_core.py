@@ -245,7 +245,8 @@ def test_akko_params_from_captures():
     assert params("akko_4", item(s, "akko_4"))[:4] == [4, 0, 4, 0x37]
     assert item(S.defaults(), "akko_4")["sub"] == 2                   # geçersiz/eksik alt mod -> ilk alt mod
     assert params("akko_3", item(S.defaults(), "akko_3"))[3] == 0x07   # Neon: hep Işıltı
-    assert len(AKKO_KEYS) == 20 and "akko_13" not in AKKO_KEYS and "akko_20" not in AKKO_KEYS
+    assert len(AKKO_KEYS) == 19 and "akko_13" not in AKKO_KEYS and "akko_20" not in AKKO_KEYS
+    assert "akko_19" not in AKKO_KEYS and S.clean({"effect": "akko_19"})["effect"] == "gokkusagi"   # Işık İzi kapalı
     bad = S.clean({"effect": "akko_99", "akko": {"akko_99": {}, "akko_1": {"bright": 9, "color": "x"}}})
     assert bad["effect"] == "gokkusagi" and list(bad["akko"]) == ["akko_1"] and bad["akko"]["akko_1"]["bright"] == 4
 

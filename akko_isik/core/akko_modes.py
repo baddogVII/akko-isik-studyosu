@@ -36,7 +36,7 @@ MODES = [
     (16, "Eğimli Yağmur", "Çapraz yağan ışık damlaları.", [], _K, {}),
     (17, "Yağmur Damlası", "Yukarıdan düşen ışık damlaları.", [], _K, {}),
     (18, "Meteor", "Klavyede kayan meteorlar.", [], _K, {}),
-    (19, "Işık İzi", "Arkasında iz bırakarak gezen ışık.", [], _K, {}),
+    (19, "Işık İzi", "Arkasında iz bırakarak gezen ışık.", [], _K, {"off": True}),       # klavyede sabit yanıyor
     (23, "Kuzey Işıkları", "Kuzey ışıkları gibi dalgalanan renkler.", [], _K, {}),
     (24, "Sonsuz", "Sonsuzluk işareti çizerek dönen ışık.", [(0, "Sağ"), (1, "Sol")], _K, {}),
 ]
@@ -47,8 +47,9 @@ def key_of(num):
 
 
 AKKO = {key_of(m[0]): {"num": m[0], "name": m[1], "desc": m[2], "subs": m[3], "group": m[4],
-                       "speed": m[5].get("speed", True), "color": m[5].get("color", True)} for m in MODES}
-AKKO_KEYS = list(AKKO)
+                       "speed": m[5].get("speed", True), "color": m[5].get("color", True),
+                       "off": m[5].get("off", False)} for m in MODES}
+AKKO_KEYS = [k for k, m in AKKO.items() if not m["off"]]      # seçilebilenler ("off": şimdilik kapalı)
 AKKO_NAMES = {k: v["name"] for k, v in AKKO.items()}
 
 

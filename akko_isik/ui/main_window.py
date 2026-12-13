@@ -739,12 +739,12 @@ class MainWindow(QMainWindow):
         sim = bool(s.get("sim_on"))
         for key, card in self.cards.items():
             card.set_selected(key == v["effect"])
-        key = v["effect"]
-        if key != self._shown_effect:                 # seçili efektin bölümünü göster
-            self._shown_effect = key
-            self._show_section(self.groups[key][0])
-        if key in AKKO:
-            self._refresh_akko(key)
+        eff = v["effect"]
+        if eff != self._shown_effect:                 # seçili efektin bölümünü göster
+            self._shown_effect = eff
+            self._show_section(self.groups[eff][0])
+        if eff in AKKO:
+            self._refresh_akko(eff)
         cfg = self.c.effect_cfg()
         anims = EFFECT_ANIMS.get(v["effect"]) or []
         self.anim_box.blockSignals(True)
@@ -799,7 +799,7 @@ class MainWindow(QMainWindow):
              % ALL_NAMES[s["effect"]]) if differs else
             "Efekt, renk, hız ya da yoğunluk seç. Klavyene uygulamadan önce burada görürsün.")
         self.hint.setText("Bu animasyonu klavye kendisi çizer. Ekrandaki klavye yalnızca rengini gösterir."
-                          if key in AKKO else
+                          if eff in AKKO else
                           "Tuşlara tıklayarak ya da klavyende yazarak denediğin efektin tepkisini görebilirsin."
                           if sim else "Gerçek klavyende ne yanıyorsa burada da o yanar. "
                                       "Tuşlara tıklayarak efekti buradan da deneyebilirsin.")

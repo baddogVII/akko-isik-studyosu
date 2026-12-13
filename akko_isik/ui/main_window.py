@@ -634,6 +634,14 @@ class MainWindow(QMainWindow):
         self.btn_kesisme.clicked.connect(lambda: self.c.start_experiment("kesisme"))
         dl.addWidget(self.btn_kesisme, 0, Qt.AlignLeft)
         dl.addSpacing(12)
+        dl.addWidget(_h2("Dalga'nın yönleri"))
+        dl.addWidget(_small("AkkoRGB Dalga modunun 4 alt modunu sırayla 6'şar saniye açar. Cloud Driver'da yalnızca "
+                            "Aşağı ve Yukarı var; diğer ikisinin soldan sağa ya da sağdan sola akıp akmadığını öğrenmek "
+                            "için. Her adımda dalganın hangi yöne aktığını not et. Test yaklaşık 24 saniye sürer."))
+        self.btn_dalga = QPushButton("Dalga yön testini başlat")
+        self.btn_dalga.clicked.connect(lambda: self.c.start_experiment("dalga"))
+        dl.addWidget(self.btn_dalga, 0, Qt.AlignLeft)
+        dl.addSpacing(12)
         self.exp_text = _small("Şu an çalışan bir test yok.")
         dl.addWidget(self.exp_text)
         self.btn_exp_stop = QPushButton("Testi durdur")
@@ -815,6 +823,7 @@ class MainWindow(QMainWindow):
         self.btn_exp_stop.setEnabled(exp is not None)
         self.btn_fast.setEnabled(exp is None)
         self.btn_kesisme.setEnabled(exp is None)
+        self.btn_dalga.setEnabled(exp is None)
         own = self._own_mode_text()
         if own != self.own_mode.text():
             self.own_mode.setText(own)

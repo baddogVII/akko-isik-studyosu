@@ -81,6 +81,12 @@ KESISME_STEPS = [(5.0, "1/4: her satırda yalnızca ilk bant dolu. Satır başı
                  (24.0, "4/4: bütün satırlar soldan sağa yavaşça dolup boşalır.")]
 
 
+# Deneysel: AkkoRGB Dalga'nın (mod 4) alt mod değerleri. Cloud Driver yalnızca 2 (aşağı) ve 3 (yukarı) kullanıyor;
+# 0 ve 1'in yatay (soldan sağa / sağdan sola) olup olmadığı denenir.
+DALGA_STEPS = [(s * 6.0 + 6.0, s, "%d/4: Dalga, alt mod %d. Dalga hangi yöne akıyor? (%s)" % (s + 1, s, note))
+               for s, note in enumerate(("bilinmiyor", "bilinmiyor", "Cloud Driver'da Aşağı", "Cloud Driver'da Yukarı"))]
+
+
 def kesisme_keys(level):
     """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
     return max(0, int(level) - 1)
@@ -217,7 +223,16 @@ class Engine(threading.Thread):
                 self.active_effect = key
                 live, pixels, bands = None, None, None
                 exp = self.experiment
-                if exp is not None and exp["kind"] == "kesisme":
+                if exp is not None and exp["kind"] == "dalga":
+                    t = now - exp["t0"]
+                    step = next((st for st in DALGA_STEPS if t < st[0]), None)
+                    if step is None:
+                        self.stop_experiment("Dalga yön testi bitti.")
+                    else:
+                        want = [4, 2, 4, (step[1] << 4) | 0x07, 0, 0, 0]
+                        self.experiment_text = step[2]
+                        cols, kb_hex = [MAXLV] * COLS, None
+                elif exp is not None and exp["kind"] == "kesisme":
                     t = now - exp["t0"]
                     bands = kesisme_bands(t)
                     if bands is None:

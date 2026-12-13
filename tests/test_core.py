@@ -313,3 +313,20 @@ def test_kesisme_experiment():
     time.sleep(0.3)
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
     e.stop()
+
+
+def test_dalga_direction_experiment():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.3)
+    e.start_experiment("dalga")
+    time.sleep(0.3)
+    assert fake.ledparam[:4] == [4, 2, 4, 0x07] and "alt mod 0" in e.experiment_text
+    e.experiment["t0"] -= 13                    # 3. adıma atla
+    time.sleep(0.2)
+    assert fake.ledparam[3] == 0x27
+    e.stop_experiment()
+    time.sleep(0.3)
+    assert fake.ledparam[0] == 20
+    e.stop()

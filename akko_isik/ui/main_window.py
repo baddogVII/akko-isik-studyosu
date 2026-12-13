@@ -869,7 +869,7 @@ class MainWindow(QMainWindow):
             ("Denediğin ayarlar yalnızca burada görünüyor. Klavyen %s efektini göstermeye devam ediyor."
              % ALL_NAMES[s["effect"]]) if differs else
             "Efekt, renk, hız ya da yoğunluk seç. Klavyene uygulamadan önce burada görürsün.")
-        self.hint.setText("Bu animasyonu klavye kendisi çizer. Ekrandaki klavye yalnızca rengini gösterir."
+        self.hint.setText("Bu animasyonu klavye kendisi çizer. Ekrandaki klavyede gördüğün temsili bir canlandırma."
                           if eff in AKKO else
                           "Tuşlara tıklayarak ya da klavyende yazarak denediğin efektin tepkisini görebilirsin."
                           if sim else "Gerçek klavyende ne yanıyorsa burada da o yanar. "

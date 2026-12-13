@@ -20,7 +20,8 @@ MODES = [
      {"speed": False}),
     (2, "Nefes", "Bütün tuşlar yavaşça yanıp söner. Işıltı açıkken her nefeste renk değişir.", [], _K, {}),
     (3, "Neon", "Bütün klavye renkten renge yumuşakça geçer.", [], _K, {"color": False}),
-    (4, "Dalga", "Klavye boyunca akan renk dalgası.", [(2, "Aşağı"), (3, "Yukarı")], _K, {}),
+    (4, "Dalga", "Klavye boyunca akan renk dalgası.",
+     [(2, "Aşağı"), (3, "Yukarı"), (0, "Soldan sağa"), (1, "Sağdan sola")], _K, {}),   # 0 ve 1 Cloud Driver'da yok
     (5, "Dalgalanma", "Bastığın tuştan yayılan halka.", [], _T, {}),
     (6, "Yıldız Parıltısı", "Rastgele tuşlar yıldız gibi parlayıp söner.", [], _K, {}),
     (7, "Sabit Akış", "Renkler tuşların üzerinden akar.", [(0, "Zikzak"), (1, "Geri dön")], _K, {}),

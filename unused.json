@@ -1,18 +1,21 @@
 {
  "schema": 2,
- "effect": "nefes",
+ "effect": "gokkusagi",
  "enabled": true,
  "idle_on": false,
  "idle_min": 5,
  "idle_effect": "ates",
  "sim_on": false,
  "auto_update": true,
- "per": {},
+ "per": {
+  "gokkusagi": {
+   "speed": 2.5,
+   "intensity": 1.0,
+   "anim": "yatay_sag"
+  }
+ },
  "colors": {
-  "renk_dongusu": "dongu",
-  "nefes": "#18d6e0",
-  "ates": "#ff4a1c",
-  "okyanus": "#2f7bff"
+  "gokkusagi": "#00ff00"
  },
  "akko": {}
 }

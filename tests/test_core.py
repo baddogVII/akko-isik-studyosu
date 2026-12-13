@@ -330,3 +330,16 @@ def test_dalga_direction_experiment():
     time.sleep(0.3)
     assert fake.ledparam[0] == 20
     e.stop()
+
+
+def test_rainbow_horizontal_flow_uses_keyboard_wave():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.clean({"effect": "gokkusagi", "per": {"gokkusagi": {"anim": "yatay_sol"}}}), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    assert fake.ledparam[:4] == [4, 2, 4, 0x17] and fake.frames == [] and e.pixels is not None
+    c = Controller(e, "unused.json")
+    c.update({"colors": {"gokkusagi": "#00ff00"}, "per": {"gokkusagi": {"anim": "yatay_sag", "speed": 2.5}}})
+    time.sleep(0.3)
+    assert fake.ledparam == [4, 0, 4, 0x08, 0, 255, 0]
+    e.stop()

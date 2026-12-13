@@ -115,6 +115,8 @@ def _screenshots(app, win, ctrl, out):
     steps += [(900, lambda: shot("00_gokkusagi.png")),
               (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "sinus"}}})),
               (900, lambda: shot("00b_gokkusagi_sinus.png")),
+              (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "yatay_sag"}}})),
+              (900, lambda: shot("00c_gokkusagi_yatay_akis.png")),
               (10, lambda: ctrl.change({"per": {}})),
               (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
               (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),

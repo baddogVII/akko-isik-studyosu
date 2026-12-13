@@ -81,7 +81,10 @@ class AkkoSim:
     def _m3(self, T, dt, sub):                     # Neon: bütün klavye renk değiştirir
         return [(T * 0.08, 1)] * len(POS)
 
-    def _m4(self, T, dt, sub):                     # Dalga: aşağı (2) / yukarı (3)
+    def _m4(self, T, dt, sub):                     # Dalga: aşağı (2) / yukarı (3) / soldan sağa (0) / sağdan sola (1)
+        if sub in (0, 1):
+            d = 1 if sub == 0 else -1
+            return [(x / 16 - d * T * 0.25, 1) for x, y in POS]
         d = 1 if sub == 2 else -1
         return [(y / 6 - d * T * 0.25, 1) for x, y in POS]
 

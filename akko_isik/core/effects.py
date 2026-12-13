@@ -30,6 +30,10 @@ class Effect:
         """LIVE efektler: bütün klavyenin rengi (R, G, B). color: None / "dongu" / (R, G, B)."""
         return None
 
+    def firmware(self):
+        """Efekt klavyenin kendi bir modunu kullanıyorsa (mod, alt mod) döndürür; klavye kendisi çizer."""
+        return None
+
     def live_override(self, t):
         """Efekt bir süreliğine bütün klavyeyi tek renge almak isterse (R, G, B) döndürür (ör. kırmızı uyarı)."""
         return None
@@ -342,7 +346,12 @@ class RenkDongusu(Effect):
 
 class Gokkusagi(Effect):
     """Klavyenin kendi gökkuşağı renkleri. Renkler sütunlara sabit olduğundan hareket ışığın yüksekliğiyle verilir."""
-    ANIMS = [("tum", "Bütün tuşlar"), ("sinus", "Sinüs dalgası")]
+    ANIMS = [("tum", "Bütün tuşlar"), ("sinus", "Sinüs dalgası"),
+             ("yatay_sag", "Yatay akış: soldan sağa"), ("yatay_sol", "Yatay akış: sağdan sola")]
+
+    def firmware(self):
+        # Klavyenin Dalga modunun (4) Cloud Driver'da olmayan alt modları: 0 soldan sağa, 1 sağdan sola (doğrulandı)
+        return {"yatay_sag": (4, 0), "yatay_sol": (4, 1)}.get(self.anim())
 
     def frame(self, t, dt):
         if self.anim() == "sinus":                  # soldan sağa akan dalga: tepe noktaları sağa kayar
@@ -374,7 +383,7 @@ EFFECTS = [
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
-    ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri: bütün tuşlar yanık ya da soldan sağa akan sinüs dalgası.", Gokkusagi, "kendi"),
+    ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri: bütün tuşlar yanık, sinüs dalgası ya da yatay akış.", Gokkusagi, "kendi"),
     ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkten renge yumuşakça geçer.",
      RenkDongusu, "kendi"),
     ("nefes", "Nefes", "Bütün klavye yavaşça aydınlanıp kararır, nefes alıp verir gibi.", Nefes, "kendi"),

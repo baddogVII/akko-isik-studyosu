@@ -140,6 +140,10 @@ def fast_test_color(t):
     return None
 
 
+def hex_or_none(rgb):
+    return _hex(rgb) if rgb else None
+
+
 def akko_preview(settings, key):
     """AkkoRGB modu için ekrandaki temsili görüntü: bütün tuşlar, Işıltı ise klavyenin renkleri."""
     it = akko_item(settings, key)
@@ -180,10 +184,22 @@ class Engine(threading.Thread):
             it = akko_item(s, key)
             pixels = akko_sim.step(AKKO[key]["num"], it, now, dt, events)
             return [MAXLV] * COLS, akko_preview(s, key), pixels, akko_params(key, it), None
-        akko_sim.num = None
         cfg = S.effect_cfg(s, key)
         cols = lane.step(key, cfg, dt, events)
         stored = s.get("colors", {}).get(key)
+        fw = lane.effects[key].firmware()
+        if fw is not None:                                  # efekt klavyenin kendi modunu kullanıyor
+            rgb = parse_hex(stored) if stored and stored != S.CYCLE else None
+            sp = cfg["speed"]                               # 0.3..1..2.5 -> klavyenin 0..2..4 hızı
+            ui = round((sp - 0.3) / 0.7 * 2) if sp < 1 else 2 + round((sp - 1) / 1.5 * 2)
+            it = {"speed": max(0, min(4, ui)),
+                  "bright": max(1, min(4, round(cfg["intensity"] * 4))),
+                  "isilti": rgb is None, "color": _hex(rgb) if rgb else "#ffffff", "sub": fw[1]}
+            pixels = akko_sim.step(fw[0], it, now, dt, [])
+            opt = (fw[1] << 4) | (0x08 if rgb else 0x07)
+            params = [fw[0], 4 - it["speed"], it["bright"], opt] + list(rgb or (0, 0, 0))
+            return [MAXLV] * COLS, hex_or_none(rgb), pixels, params, None
+        akko_sim.num = None
         rgb = lane.live(stored, cfg["intensity"])
         if rgb is not None:                                 # bütün klavye tek renk (0x0E)
             return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb

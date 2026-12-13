@@ -294,3 +294,22 @@ def test_akko_preview_and_live_breathing():
     time.sleep(0.6)
     assert e.pixels is None and fake.ledparam[0] == 21 and len(set(fake.live[-15:])) > 3
     e.stop()
+
+
+def test_kesisme_experiment():
+    from akko_isik.core.engine import kesisme_bands, kesisme_pixels
+    assert kesisme_bands(1) == [6, 0] * 6 and kesisme_bands(30) is None
+    lit = sum(1 for p in kesisme_pixels([6, 6] * 6) if max(p) > 0)
+    assert lit > 40                                           # 6 satır x en fazla 10 tuş
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    e.start_experiment("kesisme")
+    time.sleep(0.4)
+    assert fake.ledparam == [20, 4, 4, 0x24, 0, 255, 0] and fake.bands[-1] == [6, 0] * 6
+    assert e.pixels is not None
+    e.stop_experiment()
+    time.sleep(0.3)
+    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
+    e.stop()

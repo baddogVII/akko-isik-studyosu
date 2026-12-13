@@ -73,6 +73,52 @@ FAST_STEPS = [(6.0, "1/4: kırmızı, yeşil, mavi (ikişer saniye)"), (12.0, "2
               (18.0, "3/4: beyaz nefes (3 kez)"), (20.4, "4/4: 3 kez kırmızı yanıp sönme")]
 
 
+# Deneysel: Kesişme alt modu (müzik modu, seçenek 0x2_): 6 satır, satır başına 2 bant, satırlar soldan dolar.
+KESISME_PARAMS = music_params((0, 255, 0), option=2)
+KESISME_STEPS = [(5.0, "1/4: her satırda yalnızca ilk bant dolu. Satır başına 5 tuş bekleniyor (Esc–F4 genişliği)."),
+                 (10.0, "2/4: her satırda iki bant dolu. Satır başına 10 tuş bekleniyor (Esc–F9 genişliği)."),
+                 (16.0, "3/4: merdiven. Üst satır boş, aşağı indikçe birer tuş artar (en alt satırda 5 tuş)."),
+                 (24.0, "4/4: bütün satırlar soldan sağa yavaşça dolup boşalır.")]
+
+
+def kesisme_keys(level):
+    """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
+    return max(0, int(level) - 1)
+
+
+def kesisme_bands(t):
+    """Kesişme testinde t saniyedeki 12 bant; test bittiyse None."""
+    if t < 5:
+        return [6, 0] * 6
+    if t < 10:
+        return [6, 6] * 6
+    if t < 16:
+        out = []
+        for r in range(6):
+            out += [r + 1, 0]
+        return out
+    if t < 24:
+        n = 10 * (0.5 - 0.5 * math.cos(2 * math.pi * (t - 16) / 8))      # 0 -> 10 -> 0 tuş
+        a = min(5, round(n))
+        b = max(0, round(n) - 5)
+        return [a + 1 if a else 0, b + 1 if b else 0] * 6
+    return None
+
+
+def kesisme_pixels(bands, rgb=(0, 255, 0)):
+    """Ekrandaki temsili görüntü: her satırda soldan bant seviyelerine göre tuş yakar."""
+    from .layout import KEYS
+    rows = {}
+    for k in KEYS:
+        rows.setdefault(k["r"], []).append(k)
+    out = [(0, 0, 0)] * len(KEYS)
+    for r, keys in rows.items():
+        n = kesisme_keys(bands[2 * r]) + kesisme_keys(bands[2 * r + 1])
+        for k in sorted(keys, key=lambda k: k["x"])[:n]:
+            out[k["i"]] = rgb
+    return out
+
+
 def fast_test_color(t):
     """Hızlı renk testinde t saniyedeki renk; test bittiyse None."""
     if t < 6:
@@ -169,9 +215,18 @@ class Engine(threading.Thread):
                     key, idle = s["idle_effect"], True
                 self.idle_active = idle
                 self.active_effect = key
-                live, pixels = None, None
+                live, pixels, bands = None, None, None
                 exp = self.experiment
-                if exp is not None:                         # Deneysel test her şeyin önüne geçer
+                if exp is not None and exp["kind"] == "kesisme":
+                    t = now - exp["t0"]
+                    bands = kesisme_bands(t)
+                    if bands is None:
+                        self.stop_experiment("Kesişme testi bitti.")
+                    else:
+                        want = KESISME_PARAMS
+                        self.experiment_text = next(txt for end, txt in KESISME_STEPS if t < end)
+                        cols, kb_hex, pixels = [MAXLV] * COLS, None, kesisme_pixels(bands)
+                elif exp is not None:                       # Deneysel test her şeyin önüne geçer
                     t = now - exp["t0"]
                     rgb = fast_test_color(t)
                     if rgb is None:
@@ -216,6 +271,8 @@ class Engine(threading.Thread):
                     if connected:
                         if live is not None:
                             ok = self.kb.live_color(live)
+                        elif bands is not None:
+                            ok = self.kb.show_bands(bands)
                         elif self.kb.music:
                             ok = self.kb.show(cols)
                         else:

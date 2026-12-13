@@ -626,6 +626,14 @@ class MainWindow(QMainWindow):
         self.btn_fast.clicked.connect(lambda: self.c.start_experiment("hizli"))
         dl.addWidget(self.btn_fast, 0, Qt.AlignLeft)
         dl.addSpacing(12)
+        dl.addWidget(_h2("Soldan sağa dolan satırlar (Kesişme)"))
+        dl.addWidget(_small("Müzik modunun Kesişme alt modu: 6 satırın her biri soldan sağa dolabiliyor, en fazla ilk "
+                            "10 tuşa kadar. Test yaklaşık 24 saniye sürer ve 4 adımdan oluşur; ekranda her adımda ne "
+                            "beklendiği yazar. Klavyede gördüğün beklenenden farklıysa not et."))
+        self.btn_kesisme = QPushButton("Kesişme testini başlat")
+        self.btn_kesisme.clicked.connect(lambda: self.c.start_experiment("kesisme"))
+        dl.addWidget(self.btn_kesisme, 0, Qt.AlignLeft)
+        dl.addSpacing(12)
         self.exp_text = _small("Şu an çalışan bir test yok.")
         dl.addWidget(self.exp_text)
         self.btn_exp_stop = QPushButton("Testi durdur")
@@ -806,6 +814,7 @@ class MainWindow(QMainWindow):
             self.exp_text.setText(self.c.engine.experiment_text or "Şu an çalışan bir test yok.")
         self.btn_exp_stop.setEnabled(exp is not None)
         self.btn_fast.setEnabled(exp is None)
+        self.btn_kesisme.setEnabled(exp is None)
         own = self._own_mode_text()
         if own != self.own_mode.text():
             self.own_mode.setText(own)

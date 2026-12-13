@@ -63,6 +63,16 @@ def viz_frame(cols):
     return b
 
 
+def raw_bands(bands):
+    """0x0D paketi, bantlar doğrudan (bant k = bayt 8+k). Kesişme alt modu için: bant 2r ve 2r+1 = satır r."""
+    b = [0] * 64
+    b[0] = 0x0D
+    _checksum(b, 7)
+    for k, v in enumerate(list(bands)[:32]):
+        b[8 + k] = max(0, min(MAXLV, int(v)))
+    return b
+
+
 class Keyboard:
     """Bağlan (eski ayarı kaydet, müzik moduna geç), canlı çiz, eski ayarı geri yükle."""
 
@@ -155,6 +165,12 @@ class Keyboard:
         """Müzik modu çubuk rengi (None = klavyenin renkleri, CYCLE, (R,G,B))."""
         return self.set_params(music_params(color))
 
+    def show_bands(self, bands):
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            return self._send(raw_bands(bands))
+
     def live_color(self, rgb):
         """0x0E: bütün klavyenin rengi, canlı (Işık Gölgesi / mod 21'de). Belleğe yazmaz."""
         r, g, b = (max(0, min(255, int(v))) for v in rgb)
@@ -203,7 +219,7 @@ class FakeHid:
 
     def __init__(self, ledparam=(1, 3, 4, 0x07, 255, 0, 128)):
         self.ledparam = list(ledparam)
-        self.frames, self.commands, self.live = [], [], []
+        self.frames, self.commands, self.live, self.bands = [], [], [], []
         self.plugged = True
         fake = self
 
@@ -220,6 +236,7 @@ class FakeHid:
                     fake.ledparam = b[1:8]
                 elif b[0] == 0x0D:
                     fake.frames.append(b[9:25])
+                    fake.bands.append(b[8:20])
                 elif b[0] == 0x0E:
                     fake.live.append(tuple(b[1:4]))
                 return len(data)

@@ -8,6 +8,7 @@ import time
 
 from . import settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
+from .akko_sim import AkkoSim
 from .effects import EFFECTS, MAXLV
 from .protocol import COLS, CYCLE, Keyboard, music_params, parse_hex
 from .winsys import get_autostart, idle_seconds, set_autostart
@@ -47,15 +48,29 @@ class Lane:
         """Etkin efekt geçici bir renk istiyorsa onu döndürür."""
         return self.effects[self.current].color_override(self.vt) if self.current else None
 
+    def live(self, color_value, intensity):
+        """Bütün klavye tek renkte çizilecekse (R, G, B): efektin uyarısı ya da LIVE efektin rengi."""
+        eff = self.effects[self.current]
+        o = eff.live_override(self.vt)
+        if o is not None:
+            return o
+        if not eff.LIVE:
+            return None
+        c = parse_hex(color_value) if color_value and color_value != S.CYCLE else color_value
+        k = min(1.0, intensity)
+        return tuple(v * k for v in eff.live(self.vt, c))
+
 
 def _hex(rgb):
     return "#%02x%02x%02x" % tuple(max(0, min(255, int(v))) for v in rgb)
 
 
+# Işık Gölgesi (mod 21): bütün klavyenin rengi 0x0E ile canlı gönderilir (Cloud Driver'ın değerleri)
+LIVE_PARAMS = [21, 4, 4, 0x07, 0, 0, 0]
+
 # Deneysel: hızlı renk komutu (0x0E) testi. (bitiş saniyesi, yazı)
 FAST_STEPS = [(6.0, "1/4: kırmızı, yeşil, mavi (ikişer saniye)"), (12.0, "2/4: yumuşak renk geçişi"),
               (18.0, "3/4: beyaz nefes (3 kez)"), (20.4, "4/4: 3 kez kırmızı yanıp sönme")]
-MODE25_SECONDS = 60
 
 
 def fast_test_color(t):
@@ -88,6 +103,8 @@ class Engine(threading.Thread):
         self.sim = S.sim_from(settings)
         self.idle_fn = idle_fn
         self.kb_lane, self.sim_lane = Lane(), Lane()
+        self.kb_akko, self.sim_akko = AkkoSim(), AkkoSim()
+        self.pixels = None             # AkkoRGB önizlemesi: tuş başına renk (temsili)
         self.events = collections.deque()
         self.preview = [0] * COLS
         self.status = "demo" if self.demo else "araniyor"
@@ -105,7 +122,23 @@ class Engine(threading.Thread):
         if 0 <= col < COLS:
             self.events.append((col, bool(down)))
 
-    def start_experiment(self, kind):
+    def _compute(self, lane, akko_sim, s, key, dt, events, now):
+        """Bir efekt için: (sütunlar, önizleme rengi, tuş renkleri, klavye ayarı, canlı renk)."""
+        if key in AKKO:                                     # AkkoRGB: klavye kendisi çizer
+            it = akko_item(s, key)
+            pixels = akko_sim.step(AKKO[key]["num"], it, now, dt, events)
+            return [MAXLV] * COLS, akko_preview(s, key), pixels, akko_params(key, it), None
+        akko_sim.num = None
+        cfg = S.effect_cfg(s, key)
+        cols = lane.step(key, cfg, dt, events)
+        stored = s.get("colors", {}).get(key)
+        rgb = lane.live(stored, cfg["intensity"])
+        if rgb is not None:                                 # bütün klavye tek renk (0x0E)
+            return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb
+        hex_ = lane.override() or stored
+        return cols, hex_, None, music_params(color_mode(hex_)), None
+
+    def start_experiment(self, kind="hizli"):
         self.experiment = {"kind": kind, "t0": time.monotonic()}
 
     def stop_experiment(self, text=""):
@@ -136,51 +169,33 @@ class Engine(threading.Thread):
                     key, idle = s["idle_effect"], True
                 self.idle_active = idle
                 self.active_effect = key
-                live = None
+                live, pixels = None, None
                 exp = self.experiment
-                if exp is not None:                         # Deneysel testler her şeyin önüne geçer
+                if exp is not None:                         # Deneysel test her şeyin önüne geçer
                     t = now - exp["t0"]
-                    if exp["kind"] == "hizli":
-                        rgb = fast_test_color(t)
-                        if rgb is None:
-                            self.stop_experiment("Hızlı renk testi bitti.")
-                        else:
-                            live = rgb
-                            want = [21, 4, 4, 0x07, 0, 0, 0]
-                            self.experiment_text = next(txt for end, txt in FAST_STEPS if t < end)
-                            cols, kb_hex = [MAXLV] * COLS, _hex(rgb)
-                    elif t < MODE25_SECONDS:
-                        want = [25, 2, 4, 0x07, 255, 42, 42]
-                        self.experiment_text = ("25 numaralı mod açık (%d sn kaldı). Klavyede ne gördüğünü not et."
-                                                % (MODE25_SECONDS - t))
-                        cols, kb_hex = [MAXLV] * COLS, None
+                    rgb = fast_test_color(t)
+                    if rgb is None:
+                        self.stop_experiment("Hızlı renk testi bitti.")
                     else:
-                        self.stop_experiment("25 numaralı mod denemesi bitti.")
+                        live, want = rgb, LIVE_PARAMS
+                        self.experiment_text = next(txt for end, txt in FAST_STEPS if t < end)
+                        cols, kb_hex = [MAXLV] * COLS, _hex(rgb)
                 if self.experiment is None:
-                    if key in AKKO:                         # AkkoRGB: klavye kendisi çizer
-                        want = akko_params(key, akko_item(s, key))
-                        cols, kb_hex = [MAXLV] * COLS, akko_preview(s, key)
-                    else:
-                        cols = self.kb_lane.step(key, S.effect_cfg(s, key), dt, events)
-                        kb_hex = self.kb_lane.override() or s.get("colors", {}).get(key)
-                        want = music_params(color_mode(kb_hex))
+                    cols, kb_hex, pixels, want, live = self._compute(self.kb_lane, self.kb_akko, s, key, dt, events,
+                                                                     now)
                 if self.kb is not None:
                     self.kb.set_params(want)
 
                 if s.get("sim_on") and self.experiment is None:
-                    if sim["effect"] in AKKO:
-                        self.preview = [MAXLV] * COLS
-                        self.color_hex = akko_preview(sim, sim["effect"])
-                    else:
-                        self.preview = self.sim_lane.step(sim["effect"], S.effect_cfg(sim, sim["effect"]), dt,
-                                                          events)
-                        self.color_hex = self.sim_lane.override() or sim.get("colors", {}).get(sim["effect"])
+                    (self.preview, self.color_hex, self.pixels,
+                     _w, _l) = self._compute(self.sim_lane, self.sim_akko, sim, sim["effect"], dt, events, now)
                     self.preview_effect = sim["effect"]
                 else:
                     self.sim_lane.current = None
                     self.preview = cols
                     self.preview_effect = key
                     self.color_hex = kb_hex
+                    self.pixels = pixels
 
                 if self.demo:
                     self.status = "demo"

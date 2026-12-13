@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "effect": "akko_11",
+ "effect": "nefes",
  "enabled": true,
  "idle_on": false,
  "idle_min": 5,
@@ -14,13 +14,5 @@
   "ates": "#ff4a1c",
   "okyanus": "#2f7bff"
  },
- "akko": {
-  "akko_11": {
-   "speed": 0,
-   "bright": 4,
-   "isilti": true,
-   "color": "#ff2a2a",
-   "sub": 1
-  }
- }
+ "akko": {}
 }

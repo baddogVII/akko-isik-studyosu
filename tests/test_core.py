@@ -86,7 +86,7 @@ def test_per_effect_speed_and_resets(tmp_path):
     assert all(v == 6 for v in fake.frames[-1])                                                # bütün tuşlar yanık
     c.update({"effect": "renk_dongusu"})
     time.sleep(0.3)
-    assert fake.ledparam == [20, 4, 4, 1, 180, 180, 180] and all(v == 6 for v in fake.frames[-1])
+    assert fake.ledparam == [21, 4, 4, 7, 0, 0, 0] and len(fake.live) > 3     # hızlı renk komutuyla döngü
     c.update({"effect": "dalga"})
     c.change({"per": {"dalga": {"speed": 2.0, "intensity": 0.5}}})
     c.update({"effect": "ates"})
@@ -216,14 +216,13 @@ def test_overcharge_flashes_red_three_times(tmp_path):
     e.start()
     time.sleep(0.5)
     e.key_event(5, True)                     # basılı tut, bırakma
-    time.sleep(5.6)
-    sets = [c for c in fake.commands if c[0] == 0x07]
-    assert len(sets) == 3, sets              # müzik modu, bir kez kırmızı, bir kez geri: renk sık değişmez
-    assert tuple(sets[1][4:8]) == (4, 255, 0, 0)
-    frames = fake.frames
-    ups = sum(1 for a, b in zip(frames, frames[1:]) if min(a) < 6 and min(b) == 6)
-    assert ups == 3, ups                     # 3 kez bütün tuşlar yanar
-    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]       # sonra kendi rengine döner
+    time.sleep(4.3)
+    sets = [c[1] for c in fake.commands if c[0] == 0x07]
+    assert sets == [20, 21, 20], sets                         # uyarı için bir kez Işık Gölgesi'ne, sonra geri
+    seq = [c for i, c in enumerate(fake.live) if i == 0 or c != fake.live[i - 1]]
+    red, black = (255, 0, 0), (0, 0, 0)
+    assert seq == [red, black] * 3, seq                       # 3 kez kırmızı yanıp söner (hızlı renk komutu)
+    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
     e.key_event(5, False)
     e.stop()
 
@@ -231,8 +230,9 @@ def test_overcharge_flashes_red_three_times(tmp_path):
 def test_breathing_rises_and_falls():
     from akko_isik.core.effects import Nefes
     n = Nefes()
-    lo, hi = n.frame(0.0, 0)[0], n.frame(2.0, 0)[0]
-    assert lo < 1 and hi > 5.5
+    lo, hi = n.live(0.0, (0, 200, 100)), n.live(2.0, (0, 200, 100))
+    assert max(lo) < 10 and hi[1] > 190                       # bütün klavye kararıp aydınlanır
+    assert n.live(2.0, None) != n.live(6.0, None)             # renk seçilmemişse her nefeste başka renk
 
 
 def test_akko_params_from_captures():
@@ -279,7 +279,17 @@ def test_fast_color_experiment():
     e.stop_experiment()
     time.sleep(0.3)
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
-    e.start_experiment("mod25")
-    time.sleep(0.3)
-    assert fake.ledparam[0] == 25
+    e.stop()
+
+
+def test_akko_preview_and_live_breathing():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.clean({"effect": "akko_7"}), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    assert e.pixels is not None and len(e.pixels) == len(__import__("akko_isik.core.layout", fromlist=["KEYS"]).KEYS)
+    c = Controller(e, "unused.json")
+    c.update({"effect": "nefes"})
+    time.sleep(0.6)
+    assert e.pixels is None and fake.ledparam[0] == 21 and len(set(fake.live[-15:])) > 3
     e.stop()

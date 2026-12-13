@@ -56,6 +56,7 @@ def build():
                     key.update(h=2, shape="iso_enter")
                     cx = ISO_ENTER["bottom_x"] + ISO_ENTER["bottom_w"] / 2
                 key["col"] = _col(cx)
+                key["i"] = len(keys)
                 key["led_row"] = r
                 keys.append(key)
                 if code:

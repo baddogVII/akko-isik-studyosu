@@ -26,6 +26,7 @@ class KeyboardView(QWidget):
         self.color = None
         self.dimmed = False
         self.sim = False
+        self.pixels = None          # tuş başına renk (AkkoRGB temsili canlandırması); varsa sütunlar yerine bu çizilir
         self._down = None
         sp = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         sp.setHeightForWidth(True)
@@ -51,19 +52,31 @@ class KeyboardView(QWidget):
         return u, ox, oy
 
     # -- veri
-    def set_frame(self, levels, color_hex, dimmed, sim):
+    def set_frame(self, levels, color_hex, dimmed, sim, pixels=None):
         levels = list(levels)
         if color_hex == "#000000":          # siyah renk = ışık yok
             dimmed = True
         cycling = color_hex == "dongu"
-        if cycling or levels != self.levels or color_hex != self.color or dimmed != self.dimmed or sim != self.sim:
+        if (cycling or pixels is not None or self.pixels is not None or levels != self.levels
+                or color_hex != self.color or dimmed != self.dimmed or sim != self.sim):
             self.levels, self.color, self.dimmed, self.sim = levels, color_hex, dimmed, sim
+            self.pixels = list(pixels) if pixels is not None else None
             self.update()
 
     def _lit(self, key):
-        return not self.dimmed and self.levels[key["col"]] > (5 - key["led_row"])
+        if self.dimmed:
+            return False
+        if self.pixels is not None:
+            return max(self.pixels[key["i"]]) > 6
+        return self.levels[key["col"]] > (5 - key["led_row"])
 
     def _glow_color(self, key):
+        if self.pixels is not None:
+            r, g, b = self.pixels[key["i"]]
+            m = max(r, g, b, 1)
+            c = QColor(int(r * 255 / m), int(g * 255 / m), int(b * 255 / m))
+            c.setAlphaF(min(1.0, 0.25 + 0.75 * m / 255))     # sönük tuşlar daha saydam
+            return c
         if self.color == "dongu":          # klavyenin renk döngüsü (temsili): bütün tuşlar aynı renkte döner
             return QColor.fromHsvF((time.monotonic() * 0.12) % 1.0, 0.85, 1.0)
         return QColor(self.color) if self.color else palette_color(key["col"])
@@ -139,11 +152,12 @@ class KeyboardView(QWidget):
             if not self._lit(key):
                 continue
             c = self._glow_color(key)
+            k = c.alphaF()
             base = self._key_path(key, u, ox, oy, u * .02, u * .04, u * .02, u * .02, u * .1)
             br = base.boundingRect()
             rg = QRadialGradient(QPointF(br.center().x(), br.bottom() - u * .1), max(br.width(), u) * .75)
             c1, c2 = QColor(c), QColor(c)
-            c1.setAlpha(235)
+            c1.setAlpha(int(235 * k))
             c2.setAlpha(0)
             rg.setColorAt(0, c1)
             rg.setColorAt(1, c2)
@@ -170,7 +184,7 @@ class KeyboardView(QWidget):
             # alt kenarda LED ışığı
             if lit:
                 c = self._glow_color(key)
-                c.setAlpha(210)
+                c.setAlpha(int(210 * c.alphaF()))
                 p.setBrush(c)
                 p.drawPath(self._key_path(key, u, ox, oy, u * .08, u * .62, u * .08, u * .03, u * .08))
             # üst yüz
@@ -182,10 +196,11 @@ class KeyboardView(QWidget):
             p.drawPath(top)
             if lit:
                 c = self._glow_color(key)
+                k = c.alphaF()
                 lg = QLinearGradient(top.boundingRect().topLeft(), top.boundingRect().bottomLeft())
                 c0, c1 = QColor(c), QColor(c)
                 c0.setAlpha(0)
-                c1.setAlpha(70 if not dark else 90)
+                c1.setAlpha(int((70 if not dark else 90) * k))
                 lg.setColorAt(0.35, c0)
                 lg.setColorAt(1, c1)
                 p.setBrush(lg)

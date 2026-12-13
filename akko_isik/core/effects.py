@@ -1,14 +1,22 @@
 """Efektler. frame(t, dt) 16 sütun için 0..6 arası yükseklik döndürür (ondalıklı olabilir).
 "Tuşa basınca" efektleri tuş basışlarına press/release ile tepki verir;
 "kendi kendine" efektler tuşlara tepki vermez. Qt kullanmaz."""
+import colorsys
 import math
 import random
 
 COLS, MAXLV = 16, 6
 
 
+def hsv(h, v=1.0):
+    r, g, b = colorsys.hsv_to_rgb(h % 1.0, 1.0, max(0.0, min(1.0, v)))
+    return (r * 255, g * 255, b * 255)
+
+
 class Effect:
     ANIMS = []          # [(anahtar, ad)] — birden çok animasyonu olan efektler için; ilki varsayılan
+    LIVE = False        # True: bütün klavye tek renk, hızlı renk komutuyla (0x0E) çizilir; live() kullanılır
+    COLORS = "all"      # renk seçenekleri: "all", "live" (renk döngüsü + tek renk), "none"
     cfg = {}            # motor her karede efektin ayarlarını (hız, yoğunluk, anim) buraya koyar
 
     def __init__(self):
@@ -16,6 +24,14 @@ class Effect:
 
     def color_override(self, t):
         """Efekt geçici olarak klavye rengini değiştirmek isterse '#rrggbb' döndürür (ör. kırmızı uyarı)."""
+        return None
+
+    def live(self, t, color):
+        """LIVE efektler: bütün klavyenin rengi (R, G, B). color: None / "dongu" / (R, G, B)."""
+        return None
+
+    def live_override(self, t):
+        """Efekt bir süreliğine bütün klavyeyi tek renge almak isterse (R, G, B) döndürür (ör. kırmızı uyarı)."""
         return None
 
     def anim(self):
@@ -126,8 +142,8 @@ class HavaiFisek(Effect):
 class SarjPatlat(Effect):
     CHARGE = 1.2        # tam dolma süresi
     OVER = 2.4          # bundan uzun basılı tutulursa taşar: kendiliğinden patlar
-    BLINK = 0.5         # yanık / sönük süre (renk değişimi klavyede yavaş, bu yüzden renk bir kez değişir)
-    ALARM = 5 * BLINK   # taşma sonrası 3 kez kırmızı yanıp sönme süresi
+    BLINK = 0.25        # yanık / sönük süre (hızlı renk komutuyla, klavyede anında görünür)
+    ALARM = 6 * BLINK   # taşma sonrası 3 kez kırmızı yanıp sönme süresi
 
     def reset(self):
         self.charging, self.waves = {}, []
@@ -143,11 +159,11 @@ class SarjPatlat(Effect):
         p = min(1.0, (t - t0) / self.CHARGE)
         self.waves = (self.waves + [(col, t, 0.3 + 0.7 * p, 10 + 12 * p)])[-20:]
 
-    def color_override(self, t):
-        # Yanıp sönme renkle yapılır (kırmızı / siyah): müzik modu düşen çubukları yavaş söndürdüğünden
-        # yüksekliği 0 yapmak gerçek klavyede görünür bir sönme vermiyordu.
+    def live_override(self, t):
+        # Müzik modu düşen çubukları yavaş söndürüyor ve renk ayarı (0x07) gecikiyor; uyarı bu yüzden
+        # hızlı renk komutuyla (0x0E) bütün klavyede çizilir.
         if self.alarm is not None and t - self.alarm < self.ALARM:
-            return "#ff0000"
+            return (255, 0, 0) if int((t - self.alarm) / self.BLINK) % 2 == 0 else (0, 0, 0)
         return None
 
     def frame(self, t, dt):
@@ -169,10 +185,7 @@ class SarjPatlat(Effect):
                     h[c] = max(h[c], lv * 0.35)
         self.waves = [(c, t0, a, s) for c, t0, a, s in self.waves
                       if ring_wave(h, c, t - t0, 0.6 + 0.8 * a, s, 0.9 + 0.6 * a, a)]
-        if self.alarm is not None:
-            age = t - self.alarm
-            if age < self.ALARM:                    # 3 kez: yarım saniye yanık, yarım saniye sönük
-                return [float(MAXLV) if int(age / self.BLINK) % 2 == 0 else 0.0] * COLS
+        if self.alarm is not None and t - self.alarm >= self.ALARM:
             self.alarm = None
         return h
 
@@ -311,15 +324,16 @@ class Cylon(Effect):
         return list(self.trail)
 
 
-class TumTuslar(Effect):
-    """Bütün tuşlar yanık; renkleri klavye seçer (Gökkuşağı) ya da döndürür (Renk döngüsü)."""
+class RenkDongusu(Effect):
+    """Bütün klavye yumuşakça renkten renge geçer (hızlı renk komutuyla)."""
+    LIVE = True
+    COLORS = "none"
 
     def frame(self, t, dt):
         return [float(MAXLV)] * COLS
 
-
-class RenkDongusu(TumTuslar):
-    pass
+    def live(self, t, color):
+        return hsv(t * 0.07)
 
 
 class Gokkusagi(Effect):
@@ -333,11 +347,20 @@ class Gokkusagi(Effect):
 
 
 class Nefes(Effect):
-    """Klavye yavaşça alttan dolup boşalır (nefes alıp verme)."""
+    """Bütün klavye yavaşça aydınlanıp kararır (hızlı renk komutuyla)."""
+    LIVE = True
+    COLORS = "live"
+    PERIOD = 4.0
 
     def frame(self, t, dt):
-        phase = 0.5 - 0.5 * math.cos(2 * math.pi * t / 4.0)        # 4 sn'lik nefes
-        return [0.4 + (MAXLV - 0.4) * phase ** 1.4] * COLS
+        return [float(MAXLV)] * COLS
+
+    def live(self, t, color):
+        v = (0.5 - 0.5 * math.cos(2 * math.pi * t / self.PERIOD)) ** 1.6
+        v = 0.03 + 0.97 * v
+        if isinstance(color, tuple):
+            return tuple(c * v for c in color)
+        return hsv(int(t / self.PERIOD) * 0.17 + 0.5, v)          # her nefeste başka renk
 
 
 # anahtar, ad, açıklama, sınıf, grup
@@ -348,9 +371,9 @@ EFFECTS = [
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
     ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri: bütün tuşlar yanık ya da soldan sağa akan sinüs dalgası.", Gokkusagi, "kendi"),
-    ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkler sürekli döner.",
+    ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkten renge yumuşakça geçer.",
      RenkDongusu, "kendi"),
-    ("nefes", "Nefes", "Klavye yavaşça alttan dolup boşalır, nefes alıp verir gibi.", Nefes, "kendi"),
+    ("nefes", "Nefes", "Bütün klavye yavaşça aydınlanıp kararır, nefes alıp verir gibi.", Nefes, "kendi"),
     ("ates", "Ateş", "Alttan titreyen, arada bir harlanan alevler.", Ates, "kendi"),
     ("okyanus", "Okyanus", "Üst üste binen dalgalar, arada bir büyük dalga.", Okyanus, "kendi"),
     ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir.",
@@ -361,3 +384,4 @@ EFFECT_KEYS = [e[0] for e in EFFECTS]
 AMBIENT_KEYS = [e[0] for e in EFFECTS if e[4] == "kendi"]
 EFFECT_NAMES = {e[0]: e[1] for e in EFFECTS}
 EFFECT_ANIMS = {e[0]: e[3].ANIMS for e in EFFECTS}
+EFFECT_COLORS = {e[0]: e[3].COLORS for e in EFFECTS}

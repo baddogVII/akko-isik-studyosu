@@ -122,6 +122,7 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.set_akko({"isilti": False, "color": "#2ee06a", "sub": 1})),
               (700, lambda: shot("05b_akkorgb.png")),
               (10, lambda: win.stack.grab().save(os.path.join(out, "05c_akkorgb_ayrintilar.png"))),
+              (10, lambda: ctrl.update({"effect": "akko_11"})), (900, lambda: shot("05d_akkorgb_akan_nehir.png")),
               (10, lambda: win.tabs.setCurrentIndex(1)), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
               (10, lambda: ctrl.start_experiment("hizli")), (7500, lambda: shot("06b_deneysel_hizli_renk.png")),
               (10, lambda: ctrl.stop_experiment()),

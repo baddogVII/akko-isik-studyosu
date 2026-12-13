@@ -322,8 +322,14 @@ class RenkDongusu(TumTuslar):
     pass
 
 
-class Gokkusagi(TumTuslar):
-    pass
+class Gokkusagi(Effect):
+    """Klavyenin kendi gökkuşağı renkleri. Renkler sütunlara sabit olduğundan hareket ışığın yüksekliğiyle verilir."""
+    ANIMS = [("tum", "Bütün tuşlar"), ("sinus", "Sinüs dalgası")]
+
+    def frame(self, t, dt):
+        if self.anim() == "sinus":                  # soldan sağa akan dalga: tepe noktaları sağa kayar
+            return [3.6 + 2.4 * math.sin(2 * math.pi * (i / COLS - 0.45 * t)) for i in range(COLS)]
+        return [float(MAXLV)] * COLS
 
 
 class Nefes(Effect):
@@ -341,7 +347,7 @@ EFFECTS = [
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
     ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
-    ("gokkusagi", "Gökkuşağı", "Bütün tuşlar klavyenin gökkuşağı renklerinde yanar.", Gokkusagi, "kendi"),
+    ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri: bütün tuşlar yanık ya da soldan sağa akan sinüs dalgası.", Gokkusagi, "kendi"),
     ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkler sürekli döner.",
      RenkDongusu, "kendi"),
     ("nefes", "Nefes", "Klavye yavaşça alttan dolup boşalır, nefes alıp verir gibi.", Nefes, "kendi"),

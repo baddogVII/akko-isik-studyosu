@@ -98,6 +98,9 @@ def _screenshots(app, win, ctrl, out):
         win.kb.grab().save(os.path.join(out, name))
 
     steps += [(900, lambda: shot("00_gokkusagi.png")),
+              (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "sinus"}}})),
+              (900, lambda: shot("00b_gokkusagi_sinus.png")),
+              (10, lambda: ctrl.change({"per": {}})),
               (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
               (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),
               (10, lambda: ctrl.update({"effect": "sarj"})),

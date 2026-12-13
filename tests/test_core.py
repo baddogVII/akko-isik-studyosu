@@ -194,7 +194,13 @@ def test_ambient_effects_ignore_keys():
 
 def test_rainbow_lights_all_keys_and_rain_removed(tmp_path):
     from akko_isik.core.effects import EFFECT_KEYS, Gokkusagi
-    assert Gokkusagi().frame(1.0, 0) == [6.0] * 16
+    assert Gokkusagi().frame(1.0, 0) == [6.0] * 16              # varsayılan: bütün tuşlar
+    g = Gokkusagi()
+    g.cfg = {"anim": "sinus"}
+    a, b = g.frame(0.0, 0), g.frame(0.2, 0)
+    peak = lambda f: max(range(16), key=lambda i: f[i])
+    assert (peak(b) - peak(a)) % 16 in (1, 2, 3, 4)          # sinüs dalgası sağa kayar
+    assert S.clean({"per": {"gokkusagi": {"anim": "sinus"}}})["per"]["gokkusagi"]["anim"] == "sinus"
     assert "yagmur" not in EFFECT_KEYS
     assert S.clean({"per": {"gokkusagi": {"anim": "kayan"}}})["per"] == {}
     p = tmp_path / "a.json"

@@ -142,8 +142,9 @@ class HavaiFisek(Effect):
 class SarjPatlat(Effect):
     CHARGE = 1.2        # tam dolma süresi
     OVER = 2.4          # bundan uzun basılı tutulursa taşar: kendiliğinden patlar
-    BLINK = 0.25        # yanık / sönük süre (hızlı renk komutuyla, klavyede anında görünür)
-    ALARM = 6 * BLINK   # taşma sonrası 3 kez kırmızı yanıp sönme süresi
+    LEAD = 0.7          # Işık Gölgesi moduna geçiş klavyede gecikiyor: önce karanlık bekleme (patlama sonrası sönme)
+    BLINK = 0.3         # yanık / sönük süre (hızlı renk komutuyla)
+    ALARM = LEAD + 6 * BLINK   # taşma sonrası: bekleme + 3 kez kırmızı yanıp sönme
 
     def reset(self):
         self.charging, self.waves = {}, []
@@ -163,7 +164,10 @@ class SarjPatlat(Effect):
         # Müzik modu düşen çubukları yavaş söndürüyor ve renk ayarı (0x07) gecikiyor; uyarı bu yüzden
         # hızlı renk komutuyla (0x0E) bütün klavyede çizilir.
         if self.alarm is not None and t - self.alarm < self.ALARM:
-            return (255, 0, 0) if int((t - self.alarm) / self.BLINK) % 2 == 0 else (0, 0, 0)
+            age = t - self.alarm - self.LEAD
+            if age < 0:
+                return (0, 0, 0)
+            return (255, 0, 0) if int(age / self.BLINK) % 2 == 0 else (0, 0, 0)
         return None
 
     def frame(self, t, dt):

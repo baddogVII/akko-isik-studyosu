@@ -216,12 +216,12 @@ def test_overcharge_flashes_red_three_times(tmp_path):
     e.start()
     time.sleep(0.5)
     e.key_event(5, True)                     # basılı tut, bırakma
-    time.sleep(4.3)
+    time.sleep(5.6)
     sets = [c[1] for c in fake.commands if c[0] == 0x07]
     assert sets == [20, 21, 20], sets                         # uyarı için bir kez Işık Gölgesi'ne, sonra geri
     seq = [c for i, c in enumerate(fake.live) if i == 0 or c != fake.live[i - 1]]
     red, black = (255, 0, 0), (0, 0, 0)
-    assert seq == [red, black] * 3, seq                       # 3 kez kırmızı yanıp söner (hızlı renk komutu)
+    assert seq == [black] + [red, black] * 3, seq             # mod geçişi için karanlık bekleme, sonra 3 kez kırmızı
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
     e.key_event(5, False)
     e.stop()

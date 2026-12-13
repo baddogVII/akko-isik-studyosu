@@ -9,6 +9,8 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
    CI exe'yi `ci-ekran` dalına `AkkoIsikStudyosu-Onizleme.exe` olarak koyar; oradan al ve kullanıcıya
    ekran görüntüsüyle birlikte doğrudan bu sohbetten gönder (SendUserFile). Exe doğrudan indirilemiyor,
    bu yüzden `AkkoIsikStudyosu-Onizleme.zip` olarak sıkıştırıp gönder. Bağlantı paylaşma.
+   Önizlemenin adı bir sonraki sürüm + `previewbeta` (örneğin `0.0.4previewbeta`): `akko_isik/__init__.py`
+   içindeki `PREVIEW_VERSION`. Kullanıcı şimdilik bütün güncellemeleri önce önizleme olarak istiyor.
 3. Önizleme istenmezse: `gelistirme/<konu>` dalında çalış. CI derler ve test eder, hiçbir şey yayınlamaz.
 4. **Yalnızca kullanıcı "yayınla" deyince yayınla:** sürüm numarasını artır (`akko_isik/__init__.py`),
    `surum_notlari/vX.md` ve `CHANGELOG.md` ekle, dalı `main`e ileri sararak birleştir ve gönder.

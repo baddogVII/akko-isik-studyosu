@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "effect": "akko_11",
+ "enabled": true,
+ "idle_on": false,
+ "idle_min": 5,
+ "idle_effect": "ates",
+ "sim_on": false,
+ "auto_update": true,
+ "per": {},
+ "colors": {
+  "renk_dongusu": "dongu",
+  "nefes": "#18d6e0",
+  "ates": "#ff4a1c",
+  "okyanus": "#2f7bff"
+ },
+ "akko": {
+  "akko_11": {
+   "speed": 0,
+   "bright": 4,
+   "isilti": true,
+   "color": "#ff2a2a",
+   "sub": 1
+  }
+ }
+}

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import APP_NAME, APP_TITLE, MAIN_APP_NAME, PREVIEW, VERSION_LABEL, __version__
 from .core import layout, settings as S
+from .core.akko_modes import MODES as AKKO_MODES, key_of as akko_key
 from .core.effects import EFFECTS
 from .core.engine import Controller, Engine
 from .core.winsys import IS_WIN, start_key_hook
@@ -56,12 +57,16 @@ def _build_tray(app, win, ctrl):
     group = QActionGroup(sub)
     group.setExclusive(True)
     effect_actions = {}
-    for key, name, _, _, _ in EFFECTS:
-        a = QAction(name, sub, checkable=True)
-        a.triggered.connect(lambda _=False, k=key: ctrl.update({"effect": k}))
-        group.addAction(a)
-        sub.addAction(a)
-        effect_actions[key] = a
+    for title, entries in (("CustomRGB", [(k, n) for k, n, _, _, _ in EFFECTS]),
+                           ("AkkoRGB", [(akko_key(m[0]), m[1]) for m in AKKO_MODES])):
+        part = QMenu(title, sub)
+        for key, name in entries:
+            a = QAction(name, part, checkable=True)
+            a.triggered.connect(lambda _=False, k=key: ctrl.update({"effect": k}))
+            group.addAction(a)
+            part.addAction(a)
+            effect_actions[key] = a
+        sub.addMenu(part)
     act_quit = QAction("Çıkış", menu)
     act_quit.triggered.connect(win.quit_requested.emit)
     menu.addAction(act_open)
@@ -113,6 +118,13 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.change({"effect": "bloklar", "colors": {"bloklar": "#9b5cff"}})),
               (2500, lambda: shot("05_simulasyon.png")),
               (10, lambda: ctrl.update({"sim_on": False})),
+              (10, lambda: ctrl.update({"effect": "akko_7"})),
+              (10, lambda: ctrl.set_akko({"isilti": False, "color": "#2ee06a", "sub": 1})),
+              (700, lambda: shot("05b_akkorgb.png")),
+              (10, lambda: win.tabs.setCurrentIndex(1)), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
+              (10, lambda: ctrl.start_experiment("hizli")), (7500, lambda: shot("06b_deneysel_hizli_renk.png")),
+              (10, lambda: ctrl.stop_experiment()),
+              (10, lambda: win.settings_tabs.setCurrentIndex(0)), (10, lambda: win.tabs.setCurrentIndex(0)),
               (10, lambda: win.tabs.setCurrentIndex(1)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
               (10, lambda: win.tabs.setCurrentIndex(0)),
               (10, lambda: ctrl.reset_all()), (800, lambda: shot("07_tumu_varsayilan.png")),

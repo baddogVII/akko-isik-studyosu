@@ -9,11 +9,13 @@ import json
 import os
 
 from .. import APP_NAME
+from .akko_modes import AKKO_KEYS, clean_item as _clean_akko
 from .effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_KEYS
 from .protocol import parse_hex
 
 CYCLE = "dongu"
-SIM_KEYS = ("effect", "per", "colors")                 # simülasyonda denenen ayarlar
+ALL_KEYS = EFFECT_KEYS + AKKO_KEYS                    # CustomRGB efektleri + AkkoRGB (klavyenin modları)
+SIM_KEYS = ("effect", "per", "colors", "akko")                 # simülasyonda denenen ayarlar
 EFFECT_DEFAULT = {"speed": 1.0, "intensity": 1.0}
 LIMITS = {"speed": (0.3, 2.5), "intensity": (0.4, 1.5)}
 DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff"}
@@ -25,6 +27,7 @@ DEFAULTS = {
     "auto_update": True,
     "per": {},
     "colors": dict(DEFAULT_COLORS),
+    "akko": {},           # AkkoRGB modlarının ayarları: {"akko_7": {speed, bright, isilti, color, sub}}
 }
 
 
@@ -63,6 +66,7 @@ def clean(d, base=None):
     s = copy.deepcopy(base) if base is not None else defaults()
     s.setdefault("per", {})
     s.setdefault("colors", {})
+    s.setdefault("akko", {})
     if not isinstance(d, dict):
         return s
     if isinstance(d.get("colors"), dict):
@@ -70,7 +74,9 @@ def clean(d, base=None):
                        if k in EFFECT_KEYS and c is not None}
     if isinstance(d.get("per"), dict):
         s["per"] = _clean_per(d["per"])
-    if d.get("effect") in EFFECT_KEYS:
+    if isinstance(d.get("akko"), dict):
+        s["akko"] = {k: _clean_akko(v) for k, v in d["akko"].items() if k in AKKO_KEYS}
+    if d.get("effect") in ALL_KEYS:
         s["effect"] = d["effect"]
     if d.get("idle_effect") in AMBIENT_KEYS:
         s["idle_effect"] = d["idle_effect"]

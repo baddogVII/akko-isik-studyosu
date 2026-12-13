@@ -10,8 +10,10 @@ except ImportError:
     CHANNEL, BUILD_REF = "kararli", ""
 
 PREVIEW = CHANNEL == "onizleme"
+PREVIEW_VERSION = "0.0.4previewbeta"     # önizleme sürümünün adı (bir sonraki sürüm + previewbeta)
 # Önizleme kendi adıyla çalışır: ayrı ayar klasörü, ayrı tek kopya kilidi, Windows açılış kaydı yok.
 APP_NAME = MAIN_APP_NAME + ("-Onizleme" if PREVIEW else "")
 APP_TITLE = "Akko Işık Stüdyosu" + (" (Önizleme)" if PREVIEW else "")
-VERSION_LABEL = "v" + __version__ + (" önizleme" if PREVIEW else "")
-VERSION_DETAIL = "Sürüm %s%s" % (__version__, (", önizleme: %s" % BUILD_REF) if PREVIEW else "")
+VERSION_LABEL = "v" + (PREVIEW_VERSION if PREVIEW else __version__)
+VERSION_DETAIL = ("Önizleme %s (%s), kararlı sürüm %s" % (PREVIEW_VERSION, BUILD_REF, __version__) if PREVIEW
+                  else "Sürüm %s" % __version__)

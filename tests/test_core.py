@@ -233,3 +233,53 @@ def test_breathing_rises_and_falls():
     n = Nefes()
     lo, hi = n.frame(0.0, 0)[0], n.frame(2.0, 0)[0]
     assert lo < 1 and hi > 5.5
+
+
+def test_akko_params_from_captures():
+    from akko_isik.core.akko_modes import AKKO_KEYS, item, params
+    # Cloud Driver kayıtları: Sabit Akış geri dön, Işıltı kapalı, kırmızı -> 07 07 02 04 18 ff 00 00
+    s = S.clean({"akko": {"akko_7": {"speed": 2, "bright": 4, "isilti": False, "color": "#ff0000", "sub": 1}}})
+    assert params("akko_7", item(s, "akko_7")) == [7, 2, 4, 0x18, 255, 0, 0]
+    # Dalga yukarı, Işıltı açık -> seçenek 0x37; hız ekranda 4 = klavyeye 0
+    s = S.clean({"akko": {"akko_4": {"speed": 4, "isilti": True, "sub": 3}}})
+    assert params("akko_4", item(s, "akko_4"))[:4] == [4, 0, 4, 0x37]
+    assert item(S.defaults(), "akko_4")["sub"] == 2                   # geçersiz/eksik alt mod -> ilk alt mod
+    assert params("akko_3", item(S.defaults(), "akko_3"))[3] == 0x07   # Neon: hep Işıltı
+    assert len(AKKO_KEYS) == 20 and "akko_13" not in AKKO_KEYS and "akko_20" not in AKKO_KEYS
+    bad = S.clean({"effect": "akko_99", "akko": {"akko_99": {}, "akko_1": {"bright": 9, "color": "x"}}})
+    assert bad["effect"] == "gokkusagi" and list(bad["akko"]) == ["akko_1"] and bad["akko"]["akko_1"]["bright"] == 4
+
+
+def test_akko_mode_drawn_by_keyboard_and_restored():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.clean({"effect": "akko_11"}), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.6)
+    assert fake.ledparam == [11, 2, 4, 0x07, 255, 42, 42] and fake.frames == [] and e.status == "bagli"
+    c = Controller(e, "unused.json")
+    c.set_akko({"sub": 1, "speed": 0})
+    time.sleep(0.2)
+    assert fake.ledparam[:4] == [11, 4, 4, 0x17]
+    e.stop()
+    assert fake.ledparam == [1, 3, 4, 0x07, 255, 0, 128]                # kapanınca eski ayar, belleğe kayıt yok
+
+
+def test_fast_color_experiment():
+    from akko_isik.core.engine import fast_test_color
+    assert fast_test_color(1) == (255, 0, 0) and fast_test_color(5) == (0, 0, 255) and fast_test_color(25) is None
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    e.start_experiment("hizli")
+    time.sleep(0.5)
+    assert fake.ledparam[0] == 21 and fake.live[-1] == (255, 0, 0)
+    pkt = [c for c in fake.commands if c[0] == 0x0E][-1]
+    assert pkt[:5] == [0x0E, 255, 0, 0, 0xFF] and pkt[7] == (0xFF - sum(pkt[:7])) & 0xFF
+    e.stop_experiment()
+    time.sleep(0.3)
+    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
+    e.start_experiment("mod25")
+    time.sleep(0.3)
+    assert fake.ledparam[0] == 25
+    e.stop()

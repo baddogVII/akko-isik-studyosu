@@ -70,8 +70,9 @@ class Keyboard:
         self.hid = hid_module
         self.dev = None
         self.saved = None
-        self.color = None
+        self.params = music_params(None)       # klavyede olması istenen ışık ayarı (SET_LEDPARAM)
         self.closed = False
+        self._hb = 0.0
         self.lock = threading.Lock()
 
     def _open(self):
@@ -131,17 +132,46 @@ class Keyboard:
             if self.saved is None:
                 ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
                 self.saved = list(FALLBACK_PARAMS) if ours else list(cur)
-            ok = self._send(cmd(0x07, music_params(self.color), bit8=True))
+            ok = self._send(cmd(0x07, self.params, bit8=True))
             time.sleep(0.2)
             return ok
 
-    def set_color(self, color):
-        """Çubuk rengi (None = klavyenin renkleri). Yalnızca değişince çağrılır."""
+    @property
+    def music(self):
+        return self.params[0] in (MODE_MUSIC1, MODE_MUSIC2)
+
+    def set_params(self, p):
+        """Klavyenin ışık ayarını değiştirir (yalnızca farklıysa gönderir)."""
+        p = [max(0, min(255, int(v))) for v in p]
         with self.lock:
-            self.color = color
+            if p == self.params:
+                return True
+            self.params = p
             if self.closed or self.dev is None:
                 return False
-            return self._send(cmd(0x07, music_params(color), bit8=True))
+            return self._send(cmd(0x07, p, bit8=True))
+
+    def set_color(self, color):
+        """Müzik modu çubuk rengi (None = klavyenin renkleri, CYCLE, (R,G,B))."""
+        return self.set_params(music_params(color))
+
+    def live_color(self, rgb):
+        """0x0E: bütün klavyenin rengi, canlı (Işık Gölgesi / mod 21'de). Belleğe yazmaz."""
+        r, g, b = (max(0, min(255, int(v))) for v in rgb)
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            return self._send(cmd(0x0E, [r, g, b, 0xFF]))
+
+    def heartbeat(self, now, every=2.0):
+        """Çizim gönderilmeyen modlarda bağlantıyı denetler (ayarı okuyarak)."""
+        if now - self._hb < every:
+            return True
+        self._hb = now
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            return self._read_ledparam() is not None
 
     def show(self, cols):
         with self.lock:
@@ -173,7 +203,7 @@ class FakeHid:
 
     def __init__(self, ledparam=(1, 3, 4, 0x07, 255, 0, 128)):
         self.ledparam = list(ledparam)
-        self.frames, self.commands = [], []
+        self.frames, self.commands, self.live = [], [], []
         self.plugged = True
         fake = self
 
@@ -190,6 +220,8 @@ class FakeHid:
                     fake.ledparam = b[1:8]
                 elif b[0] == 0x0D:
                     fake.frames.append(b[9:25])
+                elif b[0] == 0x0E:
+                    fake.live.append(tuple(b[1:4]))
                 return len(data)
 
             def get_feature_report(self, rid, n):

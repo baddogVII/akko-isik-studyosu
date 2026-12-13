@@ -35,6 +35,9 @@ QPushButton:disabled {{ color: #6f6a8c; border-color: #2e2b45; }}
 QPushButton#primary {{ background: {GOLD}; color: {BG}; border-color: {GOLD}; font-weight: 600; }}
 QPushButton#primary:disabled {{ background: #5c5340; border-color: #5c5340; color: #2a2638; }}
 QPushButton#power[stopped="true"] {{ border-color: {ROSE}; color: {ROSE}; }}
+QPushButton#segment {{ border-radius: 8px; padding: 6px 18px; color: {MUTED};
+                       font-family: "{DISPLAY_FONT}"; font-size: 11pt; font-weight: 600; }}
+QPushButton#segment:checked {{ background: {PLATE}; color: {ROSE}; border-color: {ROSE}; }}
 QPushButton#palette {{ border-radius: 13px; padding: 3px 11px; color: {MUTED}; }}
 QPushButton#palette:checked {{ border-color: {TEXT}; color: {TEXT}; }}
 
@@ -58,6 +61,7 @@ QTabBar::tab {{ background: transparent; color: {MUTED}; padding: 6px 2px 8px 2p
                 font-family: "{DISPLAY_FONT}"; font-size: 12pt; font-weight: 600; }}
 QTabBar::tab:hover {{ color: {TEXT}; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom-color: {ROSE}; }}
+QTabWidget#subtabs QTabBar::tab {{ font-size: 10pt; margin-right: 20px; padding: 4px 2px 6px 2px; }}
 QFrame#simbar {{ background: {PLATE}; border-left: 3px solid {GOLD}; border-top-right-radius: 10px;
                  border-bottom-right-radius: 10px; }}
 

@@ -166,6 +166,22 @@ class EffectCard(QFrame):
             super().keyPressEvent(ev)
 
 
+DEFAULT_SWATCH = {}      # efekt -> renk düğmesindeki noktanın varsayılan rengi (renk seçilmemişken)
+
+
+def _color_dot(hex_):
+    """Renk düğmesinin yanındaki küçük renk noktası."""
+    pm = QPixmap(14, 14)
+    pm.fill(Qt.transparent)
+    pp = QPainter(pm)
+    pp.setRenderHint(QPainter.Antialiasing)
+    pp.setPen(QPen(QColor(theme.LINE), 1))
+    pp.setBrush(QColor(hex_))
+    pp.drawEllipse(1, 1, 12, 12)
+    pp.end()
+    return QIcon(pm)
+
+
 def _swatch_grid(on_pick, on_custom):
     """Hazır renkler + "başka renk" düğmesi. (widget, {hex: düğme}, özel düğme) döndürür."""
     sw = QGridLayout()
@@ -458,21 +474,26 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.color_label)
         pills = QHBoxLayout()
         pills.setSpacing(8)
-        self.btn_palette = QPushButton("Klavyenin renkleri")
+        self.btn_palette = RainbowButton("Işıltı")
         self.btn_palette.setObjectName("palette")
         self.btn_palette.setCheckable(True)
+        self.btn_palette.setToolTip("Klavyenin kendi renkleri (gökkuşağı)")
         self.btn_palette.clicked.connect(lambda: self.set_color(None))
         self.btn_cycle = QPushButton("Renk döngüsü")
         self.btn_cycle.setObjectName("palette")
         self.btn_cycle.setCheckable(True)
         self.btn_cycle.setToolTip("Klavye renkleri kendisi sürekli döndürür")
         self.btn_cycle.clicked.connect(lambda: self.set_color(CYCLE))
+        self.btn_single = QPushButton("Renk")
+        self.btn_single.setObjectName("palette")
+        self.btn_single.setCheckable(True)
+        self.btn_single.setToolTip("Tek renk seç")
+        self.btn_single.clicked.connect(self.pick_color)
         pills.addWidget(self.btn_palette)
         pills.addWidget(self.btn_cycle)
+        pills.addWidget(self.btn_single)
         pills.addStretch(1)
         sl.addLayout(pills)
-        self.swatch_wrap, self.swatches, self.btn_custom = _swatch_grid(self.set_color, self.pick_color)
-        sl.addWidget(self.swatch_wrap, 0, Qt.AlignLeft)
         self.color_note = _small("")
         sl.addWidget(self.color_note)
         sl.addSpacing(8)
@@ -673,6 +694,8 @@ class MainWindow(QMainWindow):
         col = QColorDialog.getColor(start, self, "Renk seç")
         if col.isValid():
             self.set_color(col.name())
+        else:
+            self.refresh()                      # vazgeçildi: düğmenin işaretini eski haline getir
 
     def pick_akko_color(self):
         start = QColor(self.c.akko_item()["color"])
@@ -864,7 +887,9 @@ class MainWindow(QMainWindow):
             self._place_details(eff)
         self.btn_palette.setChecked(cur is None)
         self.btn_cycle.setChecked(cur == CYCLE)
-        _paint_swatches(self.swatches, self.btn_custom, cur if cur != CYCLE else None)
+        single = bool(cur) and cur != CYCLE
+        self.btn_single.setChecked(single)
+        self.btn_single.setIcon(_color_dot(cur if single else (DEFAULT_SWATCH.get(eff) or "#ff4a1c")))
         live = EFFECT_COLORS.get(eff) == "live"
         self.color_note.setText(
             "Her nefeste klavye başka bir renge geçer." if live and cur == CYCLE else
@@ -927,7 +952,7 @@ class MainWindow(QMainWindow):
         self.btn_palette.setVisible(kind == "all")
         self.btn_cycle.setVisible(kind != "none")
         self.btn_cycle.setText("Her nefeste başka renk" if kind == "live" else "Renk döngüsü")
-        for w in (self.swatch_wrap, self.color_note):
+        for w in (self.btn_single, self.color_note):
             w.setVisible(kind != "none")
 
     def _refresh_akko(self, key):
@@ -947,15 +972,7 @@ class MainWindow(QMainWindow):
             w.setVisible(m["color"])
         self.btn_isilti.setChecked(it["isilti"])
         self.btn_akko_color.setChecked(not it["isilti"])
-        pm = QPixmap(14, 14)
-        pm.fill(Qt.transparent)
-        pp = QPainter(pm)
-        pp.setRenderHint(QPainter.Antialiasing)
-        pp.setPen(QPen(QColor(theme.LINE), 1))
-        pp.setBrush(QColor(it["color"]))
-        pp.drawEllipse(1, 1, 12, 12)
-        pp.end()
-        self.btn_akko_color.setIcon(QIcon(pm))
+        self.btn_akko_color.setIcon(_color_dot(it["color"]))
         for k, (sld, out, lb) in self.akko_sliders.items():
             if not sld.isSliderDown() and not self._akko_pending.isActive():
                 sld.blockSignals(True)

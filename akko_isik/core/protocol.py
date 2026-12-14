@@ -74,6 +74,10 @@ def raw_bands(bands):
 
 
 class Keyboard:
+    # SET_LEDPARAM (0x07) klavyenin kalıcı belleğine yazar (kablo çıkarılıp takılınca ayar duruyor; Aralık 2026).
+    # Belleği korumak için iki yazma arasında en az bu kadar beklenir; aradaki değişikliklerden yalnızca sonuncusu gider.
+    MIN_WRITE_GAP = 1.0
+
     """Bağlan (eski ayarı kaydet, müzik moduna geç), canlı çiz, eski ayarı geri yükle."""
 
     def __init__(self, hid_module):
@@ -81,6 +85,9 @@ class Keyboard:
         self.dev = None
         self.saved = None
         self.params = music_params(None)       # klavyede olması istenen ışık ayarı (SET_LEDPARAM)
+        self.sent = None                       # klavyeye en son yazılan ayar
+        self.writes = 0
+        self._last_write = -1e9
         self.closed = False
         self._hb = 0.0
         self.lock = threading.Lock()
@@ -100,6 +107,7 @@ class Keyboard:
         except Exception:
             pass
         self.dev = None
+        self.sent = None
 
     def _send(self, buf):
         try:
@@ -142,7 +150,7 @@ class Keyboard:
             if self.saved is None:
                 ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
                 self.saved = list(FALLBACK_PARAMS) if ours else list(cur)
-            ok = self._send(cmd(0x07, self.params, bit8=True))
+            ok = self._write(self.params)
             time.sleep(0.2)
             return ok
 
@@ -150,16 +158,25 @@ class Keyboard:
     def music(self):
         return self.params[0] in (MODE_MUSIC1, MODE_MUSIC2)
 
+    def _write(self, p):
+        ok = self._send(cmd(0x07, p, bit8=True))
+        if ok:
+            self.sent = list(p)
+            self.writes += 1
+            self._last_write = time.monotonic()
+        return ok
+
     def set_params(self, p):
-        """Klavyenin ışık ayarını değiştirir (yalnızca farklıysa gönderir)."""
+        """İstenen ışık ayarı. Klavyeye yalnızca farklıysa ve son yazmadan beri MIN_WRITE_GAP geçtiyse yazılır;
+        motor her karede çağırdığı için bekleyen son değer süre dolunca gider."""
         p = [max(0, min(255, int(v))) for v in p]
         with self.lock:
-            if p == self.params:
-                return True
             self.params = p
             if self.closed or self.dev is None:
                 return False
-            return self._send(cmd(0x07, p, bit8=True))
+            if p == self.sent or time.monotonic() - self._last_write < self.MIN_WRITE_GAP:
+                return True
+            return self._write(p)
 
     def set_color(self, color):
         """Müzik modu çubuk rengi (None = klavyenin renkleri, CYCLE, (R,G,B))."""
@@ -207,7 +224,7 @@ class Keyboard:
             if self.dev is not None:
                 self._send(viz_frame([0] * COLS))
                 if self.saved is not None and self.dev is not None:
-                    self._send(cmd(0x07, self.saved, bit8=True))
+                    self._write(self.saved)
             self._drop()
             self.saved = None
             if final:

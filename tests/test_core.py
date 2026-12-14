@@ -210,21 +210,31 @@ def test_rainbow_lights_all_keys_and_rain_removed(tmp_path):
     assert s["effect"] == "gokkusagi" and s["idle_effect"] == "ates" and "yagmur" not in s["colors"]
 
 
-def test_overcharge_flashes_red_three_times(tmp_path):
+def test_overcharge_bursts_without_writing_settings(tmp_path):
     fake = protocol.FakeHid()
     e = Engine(fake, S.clean({"effect": "sarj"}), idle_fn=lambda: 0)
     e.start()
     time.sleep(0.5)
     e.key_event(5, True)                     # basılı tut, bırakma
-    time.sleep(5.6)
-    sets = [c[1] for c in fake.commands if c[0] == 0x07]
-    assert sets == [20, 21, 20], sets                         # uyarı için bir kez Işık Gölgesi'ne, sonra geri
-    seq = [c for i, c in enumerate(fake.live) if i == 0 or c != fake.live[i - 1]]
-    red, black = (255, 0, 0), (0, 0, 0)
-    assert seq == [black] + [red, black] * 3, seq             # mod geçişi için karanlık bekleme, sonra 3 kez kırmızı
-    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
+    time.sleep(3.2)
+    assert [c[1] for c in fake.commands if c[0] == 0x07] == [20]     # taşma ayar yazmaz (kalıcı bellek)
+    assert fake.live == [] and max(max(f) for f in fake.frames[-40:]) == 6   # şok dalgası çizildi
     e.key_event(5, False)
     e.stop()
+
+
+def test_settings_writes_are_rate_limited():
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    kb.MIN_WRITE_GAP = 1.0
+    assert kb.connect()
+    for n in range(10):                      # art arda 10 değişiklik
+        kb.set_params([1, 2, 4, 7, n, 0, 0])
+        time.sleep(0.03)
+    assert kb.writes == 1                    # bağlanma yazması; diğerleri bekliyor
+    time.sleep(1.0)
+    kb.set_params([1, 2, 4, 7, 9, 0, 0])
+    assert kb.writes == 2 and fake.ledparam[4] == 9           # yalnızca son değer yazıldı
 
 
 def test_breathing_rises_and_falls():

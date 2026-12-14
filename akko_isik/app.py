@@ -121,7 +121,7 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
               (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),
               (10, lambda: ctrl.update({"effect": "sarj"})),
-              (300, lambda: ctrl.key_event(5, True)), (3200, lambda: shot("03_sarj_tasma_kirmizi.png")),
+              (300, lambda: ctrl.key_event(5, True)), (2600, lambda: shot("03_sarj_tasma.png")),
               (10, lambda: ctrl.key_event(5, False)),
               (10, lambda: ctrl.update({"effect": "dalga"})),
               (700, lambda: ctrl.key_event(4, True)), (60, lambda: ctrl.key_event(4, False)),

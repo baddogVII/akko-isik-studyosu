@@ -146,13 +146,10 @@ class HavaiFisek(Effect):
 class SarjPatlat(Effect):
     CHARGE = 1.2        # tam dolma süresi
     OVER = 2.4          # bundan uzun basılı tutulursa taşar: kendiliğinden patlar
-    LEAD = 0.7          # Işık Gölgesi moduna geçiş klavyede gecikiyor: önce karanlık bekleme (patlama sonrası sönme)
-    BLINK = 0.3         # yanık / sönük süre (hızlı renk komutuyla)
-    ALARM = LEAD + 6 * BLINK   # taşma sonrası: bekleme + 3 kez kırmızı yanıp sönme
+    # Taşmada 3 kez kırmızı yanıp sönme kaldırıldı: her uyarı klavyenin kalıcı belleğine 2 ayar yazması gerektiriyordu.
 
     def reset(self):
         self.charging, self.waves = {}, []
-        self.alarm = None
 
     def press(self, col, t):
         self.charging[col] = t
@@ -164,16 +161,6 @@ class SarjPatlat(Effect):
         p = min(1.0, (t - t0) / self.CHARGE)
         self.waves = (self.waves + [(col, t, 0.3 + 0.7 * p, 10 + 12 * p)])[-20:]
 
-    def live_override(self, t):
-        # Müzik modu düşen çubukları yavaş söndürüyor ve renk ayarı (0x07) gecikiyor; uyarı bu yüzden
-        # hızlı renk komutuyla (0x0E) bütün klavyede çizilir.
-        if self.alarm is not None and t - self.alarm < self.ALARM:
-            age = t - self.alarm - self.LEAD
-            if age < 0:
-                return (0, 0, 0)
-            return (255, 0, 0) if int(age / self.BLINK) % 2 == 0 else (0, 0, 0)
-        return None
-
     def frame(self, t, dt):
         h = [0.0] * COLS
         for col, t0 in list(self.charging.items()):
@@ -181,7 +168,6 @@ class SarjPatlat(Effect):
             if age > self.OVER:
                 self.release(col, t)                # taştı: kendiliğinden patla
                 self.charging.pop(col, None)
-                self.alarm = t
                 continue
             p = min(1.0, age / self.CHARGE)
             lv = 0.6 + 5.4 * p
@@ -193,8 +179,6 @@ class SarjPatlat(Effect):
                     h[c] = max(h[c], lv * 0.35)
         self.waves = [(c, t0, a, s) for c, t0, a, s in self.waves
                       if ring_wave(h, c, t - t0, 0.6 + 0.8 * a, s, 0.9 + 0.6 * a, a)]
-        if self.alarm is not None and t - self.alarm >= self.ALARM:
-            self.alarm = None
         return h
 
 
@@ -381,7 +365,7 @@ EFFECTS = [
     ("dalga", "Dalga", "Bastığın tuştan iki yana yayılan halka.", Dalga, "tepki"),
     ("isi", "Isı haritası", "Çok kullandığın bölgeler ısınıp yükselir, sonra yavaşça soğur.", IsiHaritasi, "tepki"),
     ("fisek", "Havai fişek", "Tuş roket gibi yükselir, tepede patlar, kıvılcımlar düşer.", HavaiFisek, "tepki"),
-    ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca şok dalgası çıkar.", SarjPatlat, "tepki"),
+    ("sarj", "Şarj et ve patlat", "Basılı tut, sütun dolsun. Bırakınca ya da fazla tutunca şok dalgası çıkar.", SarjPatlat, "tepki"),
     ("fiskiye", "Fıskiye", "Her vuruş su fışkırtır, su yerçekimiyle geri düşer.", Fiskiye, "tepki"),
     ("gokkusagi", "Gökkuşağı", "Klavyenin gökkuşağı renkleri: bütün tuşlar yanık, sinüs dalgası ya da yatay akış.", Gokkusagi, "kendi"),
     ("renk_dongusu", "Renk döngüsü", "Bütün klavye yanar, renkten renge yumuşakça geçer.",

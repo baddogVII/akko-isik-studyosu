@@ -3,6 +3,13 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.4a
+- CustomRGB / AkkoRGB bölümleri; klavyenin 19 kendi animasyonu (alt mod, Işıltı/renk, hız, parlaklık), temsili canlandırma.
+- Dalga'nın gizli yatay yönleri; Gökkuşağı'na Sinüs dalgası ve Yatay akış.
+- Nefes ve Renk döngüsü hızlı renk komutuyla bütün klavyede; yeni renk düğmeleri; Türkçe ve okunur renk seçici.
+- Açılır efekt listesi; Ayarlar'da Genel / Deneysel alt sekmeleri ve klavyenin kendi ışık ayarı.
+- Kendi kendine efektler tuşa tepki vermiyor; Yağmur ve şarj taşma uyarısı kaldırıldı; ayar yazmalarına 1 sn sınır.
+
 ## 0.0.3a2 (0.0.3a düzeltmesi)
 - Şarj et ve patlat: kırmızı yanıp sönme daha yavaş ve tek renk değişimiyle; yanıp sönmeler artık kaybolmamalı.
 

@@ -115,6 +115,8 @@ def _screenshots(app, win, ctrl, out):
     steps += [(900, lambda: shot("00_gokkusagi.png")),
               (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "sinus"}}})),
               (10, lambda: win.stack.grab().save(os.path.join(out, "00d_customrgb_renk_dugmeleri.png"))),
+              (10, lambda: win.seg_btns["akko"].click()), (300, lambda: shot("00e_akkorgb_bolumu_efekt_degismedi.png")),
+              (10, lambda: win.seg_btns["custom"].click()),
               (900, lambda: shot("00b_gokkusagi_sinus.png")),
               (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "yatay_sag"}}})),
               (900, lambda: shot("00c_gokkusagi_yatay_akis.png")),

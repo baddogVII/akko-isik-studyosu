@@ -573,6 +573,8 @@ class MainWindow(QMainWindow):
         self.btn_reset_akko = QPushButton("Bu modu varsayılana döndür")
         self.btn_reset_akko.clicked.connect(lambda: self.c.reset_akko())
         al.addWidget(self.btn_reset_akko, 0, Qt.AlignLeft)
+        self.akko_empty = _small("Şu an klavyede bir CustomRGB efekti açık. Listelerden bir mod seçince klavyede açılır.")
+        self.akko_col.addWidget(self.akko_empty)
         self.akko_col.addWidget(self.akko_details)
         self.akko_col.addStretch(1)
         al.addWidget(_small("Bu animasyonu klavye kendisi çizer; ekrandaki klavyede gördüğün temsili bir canlandırma. "
@@ -706,9 +708,7 @@ class MainWindow(QMainWindow):
             self.refresh()                      # vazgeçildi: düğmenin işaretini eski haline getir
 
     def _pick_section(self, sec):
-        """Bölüm düğmesi: o bölümde en son seçilen efekti açar."""
-        if self.groups[self.c.view()["effect"]][0] != sec:
-            self.c.change({"effect": self._last[sec]})
+        """Bölüm düğmesi: yalnızca o bölümün listesini gösterir; klavyedeki efekt, listeden seçilince değişir."""
         self._show_section(sec)
 
     def _show_section(self, sec):
@@ -863,8 +863,16 @@ class MainWindow(QMainWindow):
             self._show_section(self.groups[eff][0])
         if eff in AKKO:
             self._refresh_akko(eff)
+            self.akko_details.show()
+            self.akko_empty.hide()
+            self.details.hide()                       # CustomRGB listesinde seçili efekt yok
+            self._details_for = None
         else:
             self._refresh_custom_colors(eff)
+            self.akko_details.hide()                  # AkkoRGB listelerinde seçili mod yok
+            self.akko_empty.show()
+            for box in self.akko_boxes.values():
+                box.setCurrentIndex(0)
         cfg = self.c.effect_cfg()
         anims = EFFECT_ANIMS.get(v["effect"]) or []
         self.anim_box.blockSignals(True)

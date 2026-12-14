@@ -665,6 +665,15 @@ class MainWindow(QMainWindow):
         self.btn_dalga.clicked.connect(lambda: self.c.start_experiment("dalga"))
         dl.addWidget(self.btn_dalga, 0, Qt.AlignLeft)
         dl.addSpacing(12)
+        dl.addWidget(_h2("Klavyeye animasyon yükleme (25. mod)"))
+        dl.addWidget(_small("Başka bir Akko/MonsGeek ailesinde 25. mod, klavyenin belleğine yüklenen bir animasyonu "
+                            "oynatıyor. Bu test bir yılan animasyonunu (39 kare) aynı yöntemle yükler ve 25. modu açar. "
+                            "Bu klavyede çalışıp çalışmadığı bilinmiyor. Yükleme klavyenin kalıcı belleğine yazar; "
+                            "sık tekrarlama. 90 saniye oynatılır, sonra seçili efekte dönülür."))
+        self.btn_gif = QPushButton("Yılan animasyonunu yükle ve dene")
+        self.btn_gif.clicked.connect(self._confirm_gif)
+        dl.addWidget(self.btn_gif, 0, Qt.AlignLeft)
+        dl.addSpacing(12)
         self.exp_text = _small("Şu an çalışan bir test yok.")
         dl.addWidget(self.exp_text)
         self.btn_exp_stop = QPushButton("Testi durdur")
@@ -706,6 +715,16 @@ class MainWindow(QMainWindow):
             self.c.set_akko({"isilti": False, "color": col.name()})
         else:
             self.refresh()                      # vazgeçildi: düğmenin işaretini eski haline getir
+
+    def _confirm_gif(self):
+        r = QMessageBox.question(
+            self, "Animasyon yükleme",
+            "Bu deneme, Cloud Driver'ın bu klavyede hiç kullanmadığı bir komutla klavyenin kalıcı belleğine bir "
+            "animasyon yazacak. Başka modellerde çalışıyor; bu klavyede ne olacağı bilinmiyor (büyük ihtimalle "
+            "ya çalışır ya da yok sayılır). Devam edilsin mi?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r == QMessageBox.Yes:
+            self.c.start_experiment("gif")
 
     def _pick_section(self, sec):
         """Bölüm düğmesi: yalnızca o bölümün listesini gösterir; klavyedeki efekt, listeden seçilince değişir."""
@@ -847,6 +866,7 @@ class MainWindow(QMainWindow):
         self.btn_fast.setEnabled(exp is None)
         self.btn_kesisme.setEnabled(exp is None)
         self.btn_dalga.setEnabled(exp is None)
+        self.btn_gif.setEnabled(exp is None)
         own = self._own_mode_text()
         if own != self.own_mode.text():
             self.own_mode.setText(own)

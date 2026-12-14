@@ -37,7 +37,8 @@ MODES = [
     (16, "Eğimli Yağmur", "Çapraz yağan ışık damlaları.", [], _K, {}),
     (17, "Yağmur Damlası", "Yukarıdan düşen ışık damlaları.", [], _K, {}),
     (18, "Meteor", "Klavyede kayan meteorlar.", [], _K, {}),
-    (19, "Işık İzi", "Arkasında iz bırakarak gezen ışık.", [], _K, {"off": True}),       # klavyede sabit yanıyor
+    (19, "Işık İzi", "Bütün tuşlar yanar; bastığın tuş kısa süre söner, yazdıkça arkanda iz kalır.", [], _T, {}),
+    # 19: başka bir modelin belgelerinde "Reactive Off"; kullanıcı Cloud Driver'da kendi kendine sanmıştı
     (23, "Kuzey Işıkları", "Kuzey ışıkları gibi dalgalanan renkler.", [], _K, {}),
     (24, "Sonsuz", "Sonsuzluk işareti çizerek dönen ışık.", [(0, "Sağ"), (1, "Sol")], _K, {}),
 ]

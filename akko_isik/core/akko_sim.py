@@ -189,12 +189,17 @@ class AkkoSim:
         self.items = keep[-10:]
         return [(POS[i][0] / 16, v) for i, v in enumerate(self.trail)]
 
-    def _m19(self, T, dt, sub):                    # Işık İzi: dolaşan ışık ve arkasında iz
-        self._fade_trail(dt, 0.45)
-        x = CX + 7 * math.sin(T * 1.1) * math.cos(T * 0.37)
-        y = CY + 2.6 * math.sin(T * 1.7)
-        self._light_near(x, y, 0.8)
-        return [(POS[i][0] / 16 + T * 0.05, v) for i, v in enumerate(self.trail)]
+    def _m19(self, T, dt, sub):                    # Işık İzi: hepsi yanık, bastığın yer söner ve yavaşça geri yanar
+        out = []
+        for x, y in POS:
+            dark = 0.0
+            for px, py, t0 in self.presses:
+                age = self._age(t0)
+                if age < 1.0:
+                    dark = max(dark, max(0.0, 1 - math.hypot(x - px, (y - py) * 1.2) / 1.0) * (1 - age))
+            out.append((x / 16 * 0.75, 1 - dark))
+        self.presses = [p for p in self.presses if self._age(p[2]) < 1.0]
+        return out
 
     def _m23(self, T, dt, sub):                    # Kuzey Işıkları: yeşil-mavi-mor dalgalanma
         out = []

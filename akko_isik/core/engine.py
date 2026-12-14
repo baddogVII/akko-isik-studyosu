@@ -87,6 +87,10 @@ DALGA_STEPS = [(s * 6.0 + 6.0, s, "%d/4: Dalga, alt mod %d. Dalga hangi yöne ak
                for s, note in enumerate(("bilinmiyor", "bilinmiyor", "Cloud Driver'da Aşağı", "Cloud Driver'da Yukarı"))]
 
 
+GIF_SECONDS = 90             # yüklenen animasyon bu kadar oynatılır, sonra seçili efekte dönülür
+GIF_PARAMS = [25, 2, 4, 0x07, 0, 0, 0]
+
+
 def kesisme_keys(level):
     """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
     return max(0, int(level) - 1)
@@ -239,7 +243,34 @@ class Engine(threading.Thread):
                 self.active_effect = key
                 live, pixels, bands = None, None, None
                 exp = self.experiment
-                if exp is not None and exp["kind"] == "dalga":
+                if exp is not None and exp["kind"] == "gif":
+                    if "frames" not in exp:                 # ilk adım: animasyonu klavyeye yükle
+                        from . import snake_gif
+                        slots, exp["keys"] = snake_gif.frames()
+                        exp["frames"] = slots
+                        if self.kb is not None and self.status == "bagli":
+                            self.experiment_text = "Animasyon klavyeye yükleniyor…"
+                            ok = self.kb.upload_gif(slots, snake_gif.DELAY)
+                            exp["uploaded"] = ok
+                        else:
+                            exp["uploaded"] = None
+                        exp["t0"] = time.monotonic()
+                    t = time.monotonic() - exp["t0"]
+                    if t >= GIF_SECONDS:
+                        self.stop_experiment("Animasyon denemesi bitti.")
+                    else:
+                        from .snake_gif import DELAY
+                        want = GIF_PARAMS
+                        up = exp["uploaded"]
+                        self.experiment_text = (
+                            ("Yüklendi; 25. mod açık (%d sn kaldı). Klavyede yılan dolaşıyor mu?" % (GIF_SECONDS - t))
+                            if up else "Klavye bağlı değil; yalnızca ekranda gösteriliyor." if up is None
+                            else "Yükleme başarısız oldu (klavye komutu kabul etmedi ya da bağlantı koptu).")
+                        lit = exp["keys"][int(t * 1000 / DELAY) % len(exp["keys"])]
+                        from .layout import KEYS
+                        pixels = [lit.get(k["i"], (0, 0, 0)) for k in KEYS]
+                        cols, kb_hex = [MAXLV] * COLS, None
+                elif exp is not None and exp["kind"] == "dalga":
                     t = now - exp["t0"]
                     step = next((st for st in DALGA_STEPS if t < st[0]), None)
                     if step is None:

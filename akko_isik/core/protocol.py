@@ -63,6 +63,30 @@ def viz_frame(cols):
     return b
 
 
+GIF_PAGES, GIF_PAGE = 7, 56          # bir kare: 7 sayfa x 56 bayt (128 yuva x RGB = 384 bayt, userpic ile aynı)
+GIF_SLOTS = 128
+
+
+def gif_start_packet():
+    """SET_USERGIF (0x12) başlangıcı: 12 00 00 00 00 00 00 ck7 (resmi sürücü sonra 300 ms bekliyor)."""
+    return cmd(0x12, [0, 0, 0])
+
+
+def gif_page_packets(frame, count, delay, slots):
+    """Bir animasyon karesinin 7 paketi: 12 kare sayfa 01 kare_sayısı gecikme_lo gecikme_hi ck7 + 56 bayt.
+    slots: 128 yuva (sütun*6 + satır) için (R, G, B). Akko'nun web sürücüsündeki setUserGif ile aynı biçim."""
+    data = []
+    for r, g, b in list(slots)[:GIF_SLOTS] + [(0, 0, 0)] * (GIF_SLOTS - len(slots)):
+        data += [max(0, min(255, int(r))), max(0, min(255, int(g))), max(0, min(255, int(b)))]
+    data += [0] * (GIF_PAGES * GIF_PAGE - len(data))
+    out = []
+    for page in range(GIF_PAGES):
+        b = cmd(0x12, [frame & 0xFF, page, 1, count & 0xFF, delay & 0xFF, (delay >> 8) & 0xFF])
+        b[8:8 + GIF_PAGE] = data[page * GIF_PAGE:(page + 1) * GIF_PAGE]
+        out.append(b)
+    return out
+
+
 def raw_bands(bands):
     """0x0D paketi, bantlar doğrudan (bant k = bayt 8+k). Kesişme alt modu için: bant 2r ve 2r+1 = satır r."""
     b = [0] * 64
@@ -188,6 +212,24 @@ class Keyboard:
                 return False
             return self._send(raw_bands(bands))
 
+    def upload_gif(self, frames, delay, progress=None):
+        """DENEYSEL: animasyonu klavyenin kalıcı belleğine yükler (25. mod oynatır). Her yükleme belleğe yazar."""
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            if not self._send(gif_start_packet()):
+                return False
+            time.sleep(0.3)
+            for i, slots in enumerate(frames):
+                for pkt in gif_page_packets(i, len(frames), delay, slots):
+                    if not self._send(pkt):
+                        return False
+                    time.sleep(0.006)
+                if progress:
+                    progress(i + 1, len(frames))
+            self.writes += 1
+            return True
+
     def live_color(self, rgb):
         """0x0E: bütün klavyenin rengi, canlı (Işık Gölgesi / mod 21'de). Belleğe yazmaz."""
         r, g, b = (max(0, min(255, int(v))) for v in rgb)
@@ -236,7 +278,7 @@ class FakeHid:
 
     def __init__(self, ledparam=(1, 3, 4, 0x07, 255, 0, 128)):
         self.ledparam = list(ledparam)
-        self.frames, self.commands, self.live, self.bands = [], [], [], []
+        self.frames, self.commands, self.live, self.bands, self.gif = [], [], [], [], []
         self.plugged = True
         fake = self
 
@@ -256,6 +298,8 @@ class FakeHid:
                     fake.bands.append(b[8:20])
                 elif b[0] == 0x0E:
                     fake.live.append(tuple(b[1:4]))
+                elif b[0] == 0x12:
+                    fake.gif.append(list(b))
                 return len(data)
 
             def get_feature_report(self, rid, n):

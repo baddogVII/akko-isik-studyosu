@@ -255,8 +255,7 @@ def test_akko_params_from_captures():
     assert params("akko_4", item(s, "akko_4"))[:4] == [4, 0, 4, 0x37]
     assert item(S.defaults(), "akko_4")["sub"] == 2                   # geçersiz/eksik alt mod -> ilk alt mod
     assert params("akko_3", item(S.defaults(), "akko_3"))[3] == 0x07   # Neon: hep Işıltı
-    assert len(AKKO_KEYS) == 19 and "akko_13" not in AKKO_KEYS and "akko_20" not in AKKO_KEYS
-    assert "akko_19" not in AKKO_KEYS and S.clean({"effect": "akko_19"})["effect"] == "gokkusagi"   # Işık İzi kapalı
+    assert len(AKKO_KEYS) == 20 and "akko_13" not in AKKO_KEYS and "akko_20" not in AKKO_KEYS
     bad = S.clean({"effect": "akko_99", "akko": {"akko_99": {}, "akko_1": {"bright": 9, "color": "x"}}})
     assert bad["effect"] == "gokkusagi" and list(bad["akko"]) == ["akko_1"] and bad["akko"]["akko_1"]["bright"] == 4
 
@@ -353,3 +352,30 @@ def test_rainbow_horizontal_flow_uses_keyboard_wave():
     time.sleep(0.3)
     assert fake.ledparam == [4, 0, 4, 0x08, 0, 255, 0]
     e.stop()
+
+
+def test_gif_packets_and_experiment():
+    from akko_isik.core import snake_gif
+    slots, keys = snake_gif.frames()
+    assert len(slots) == 39 and all(len(f) == 128 for f in slots)
+    w = next(k for k in __import__("akko_isik.core.layout", fromlist=["KEYS"]).KEYS if k["label"] == "W")
+    assert snake_gif.slot_of(w) == 14                         # doğrulanmış userpic yuvası
+    pk = protocol.gif_page_packets(3, 39, 120, slots[3])
+    assert len(pk) == 7 and pk[0][:7] == [0x12, 3, 0, 1, 39, 120, 0] and pk[0][7] == (0xFF - sum(pk[0][:7])) & 0xFF
+    assert protocol.gif_start_packet()[:8] == [0x12, 0, 0, 0, 0, 0, 0, 0xED]
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    e.start_experiment("gif")
+    time.sleep(3.0)
+    assert len(fake.gif) == 1 + 39 * 7 and fake.ledparam[0] == 25 and e.pixels is not None
+    e.stop_experiment()
+    time.sleep(0.3)
+    assert fake.ledparam[0] == 20
+    e.stop()
+
+
+def test_light_trail_is_reactive():
+    from akko_isik.core.akko_modes import AKKO, AKKO_KEYS
+    assert "akko_19" in AKKO_KEYS and AKKO["akko_19"]["group"] == "tepki"

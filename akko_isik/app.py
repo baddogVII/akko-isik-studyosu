@@ -147,8 +147,6 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.stop_experiment()),
               (10, lambda: ctrl.start_experiment("kesisme")), (12000, lambda: shot("06c_deneysel_kesisme.png")),
               (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: ctrl.start_experiment("gif")), (1500, lambda: shot("06d_deneysel_animasyon.png")),
-              (10, lambda: ctrl.stop_experiment()),
               (10, lambda: win.settings_tabs.setCurrentIndex(0)), (10, lambda: win.tabs.setCurrentIndex(0)),
               (10, lambda: win.tabs.setCurrentIndex(1)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
               (10, lambda: win.tabs.setCurrentIndex(0)),

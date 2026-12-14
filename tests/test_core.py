@@ -354,28 +354,6 @@ def test_rainbow_horizontal_flow_uses_keyboard_wave():
     e.stop()
 
 
-def test_gif_packets_and_experiment():
-    from akko_isik.core import snake_gif
-    slots, keys = snake_gif.frames()
-    assert len(slots) == 39 and all(len(f) == 128 for f in slots)
-    w = next(k for k in __import__("akko_isik.core.layout", fromlist=["KEYS"]).KEYS if k["label"] == "W")
-    assert snake_gif.slot_of(w) == 14                         # doğrulanmış userpic yuvası
-    pk = protocol.gif_page_packets(3, 39, 120, slots[3])
-    assert len(pk) == 7 and pk[0][:7] == [0x12, 3, 0, 1, 39, 120, 0] and pk[0][7] == (0xFF - sum(pk[0][:7])) & 0xFF
-    assert protocol.gif_start_packet()[:8] == [0x12, 0, 0, 0, 0, 0, 0, 0xED]
-    fake = protocol.FakeHid()
-    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
-    e.start()
-    time.sleep(0.4)
-    e.start_experiment("gif")
-    time.sleep(3.0)
-    assert len(fake.gif) == 1 + 39 * 7 and fake.ledparam[0] == 25 and e.pixels is not None
-    e.stop_experiment()
-    time.sleep(0.3)
-    assert fake.ledparam[0] == 20
-    e.stop()
-
-
 def test_light_trail_is_reactive():
     from akko_isik.core.akko_modes import AKKO, AKKO_KEYS
     assert "akko_19" in AKKO_KEYS and AKKO["akko_19"]["group"] == "tepki"

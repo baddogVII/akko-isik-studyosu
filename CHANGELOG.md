@@ -3,6 +3,9 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.4a1 (0.0.4a düzeltmesi)
+- AkkoRGB: Işık İzi yeniden açıldı ve "Tuşa basınca" listesine taşındı (bastığın tuş kısa süre söner).
+
 ## 0.0.4a
 - CustomRGB / AkkoRGB bölümleri; klavyenin 19 kendi animasyonu (alt mod, Işıltı/renk, hız, parlaklık), temsili canlandırma.
 - Dalga'nın gizli yatay yönleri; Gökkuşağı'na Sinüs dalgası ve Yatay akış.

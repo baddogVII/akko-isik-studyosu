@@ -425,7 +425,7 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.own_mode = _small("")
         gl.addWidget(self.own_mode)
         gl.addSpacing(10)
-        gl.addWidget(_small("Efektler canlı çizilir, klavyeye kaydedilmez. Uygulama kapanınca klavye eski ışığına döner."))
+        gl.addWidget(_small("Efektler canlı çizilir, klavyeye kaydedilmez."))
         gl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
         self.close_note = _small("")
         gl.addWidget(self.close_note)

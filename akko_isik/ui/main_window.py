@@ -1,24 +1,23 @@
-"""Ana pencere: klavye önizlemesi, efekt listesi, ayarlar, simülasyon, güncelleme."""
-import threading
-import time
-import webbrowser
+"""Ana pencere: klavye önizlemesi, efekt listesi, ayarlar, simülasyon.
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QGradient, QIcon, QLinearGradient, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox,
-                               QStackedWidget, QStyle, QStyleOptionButton, QStylePainter, QTabWidget,
+Küçük yapı taşları widgets.py'de, güncelleme bölümü updates.py'de."""
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QColorDialog, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton,
+                               QScrollArea, QSizePolicy, QSlider, QSpinBox, QStackedWidget, QTabWidget,
                                QVBoxLayout, QWidget, QCheckBox, QMessageBox)
 
-from .. import APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL, __version__
-from ..core import updater
+from .. import APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL
 from ..core.akko_modes import AKKO, AKKO_NAMES, MODES as AKKO_MODES, key_of as akko_key
 from ..core.effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_COLORS, EFFECT_NAMES, EFFECTS
 from ..core.settings import CYCLE
-
-ALL_NAMES = dict(EFFECT_NAMES, **AKKO_NAMES)
 from . import theme
 from .keyboard_view import KeyboardView
+from .updates import UpdateMixin
+from .widgets import (EffectCard, ElidedLabel, RainbowButton, ToggleSwitch, _color_dot, _h2,
+                      _small)
+
+ALL_NAMES = dict(EFFECT_NAMES, **AKKO_NAMES)
 
 STATUS = {
     "bagli": ("Klavyeye bağlı", theme.OK),
@@ -27,214 +26,7 @@ STATUS = {
     "demo": ("Deneme modu. Klavye bağlı değil.", theme.LEGEND),
     "duraklatildi": ("Duraklatıldı. Klavye şu an önizleme sürümünde.", theme.MUTED),
 }
-PRESETS = [("Kırmızı", "#ff2a2a"), ("Turuncu", "#ff4a1c"), ("Sarı", "#ffc21a"), ("Yeşil", "#2ee06a"),
-           ("Turkuaz", "#18d6e0"), ("Mavi", "#2f7bff"), ("Mor", "#9b5cff"), ("Pembe", "#ff4fa3")]
-
-
-class ElidedLabel(QLabel):
-    """Sığmayan yazıyı sonuna "…" koyarak kısaltır; tam metin ipucunda görünür."""
-
-    def setText(self, text):
-        self._full = text
-        self.setToolTip(text)
-        super().setText(text)
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setPen(self.palette().color(self.foregroundRole()))
-        text = self.fontMetrics().elidedText(getattr(self, "_full", self.text()), Qt.ElideRight, self.width())
-        p.drawText(self.rect(), int(self.alignment()) | int(Qt.AlignVCenter), text)
-
-
-class RainbowButton(QPushButton):
-    """Yazısı soldan sağa akan RGB dalgasıyla boyanan düğme (Işıltı)."""
-
-    def __init__(self, text, parent=None):
-        super().__init__(text, parent)
-        self._t = QTimer(self, interval=40)
-        self._t.timeout.connect(lambda: self.isVisible() and self.update())
-        self._t.start()
-
-    def paintEvent(self, _):
-        opt = QStyleOptionButton()
-        self.initStyleOption(opt)
-        text, opt.text = opt.text, ""
-        p = QStylePainter(self)
-        p.drawControl(QStyle.CE_PushButton, opt)
-        w = max(1.0, p.fontMetrics().horizontalAdvance(text))
-        x0 = (self.width() - w) / 2
-        shift = (time.monotonic() * 0.35 % 1.0) * w
-        g = QLinearGradient(x0 - shift, 0, x0 - shift + w, 0)
-        g.setSpread(QGradient.RepeatSpread)
-        for i in range(7):
-            g.setColorAt(i / 6, QColor.fromHsvF((i / 6) % 1.0, 0.75, 1.0))
-        f = p.font()
-        f.setBold(True)
-        p.setFont(f)
-        p.setPen(QPen(QBrush(g), 1))
-        p.drawText(self.rect(), Qt.AlignCenter, text)
-
-
-class ToggleSwitch(QAbstractButton):
-    def __init__(self, text, parent=None):
-        super().__init__(parent)
-        self.setCheckable(True)
-        self.setText(text)
-        self.setCursor(Qt.PointingHandCursor)
-
-    def sizeHint(self):
-        return QSize(44 + self.fontMetrics().horizontalAdvance(self.text()) + 8, 26)
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        track = QRectF(1, (self.height() - 20) / 2, 36, 20)
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(theme.GOLD if self.isChecked() else theme.PLATE))
-        p.drawRoundedRect(track, 10, 10)
-        if not self.isChecked():
-            p.setPen(QColor(theme.LINE))
-            p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(track, 10, 10)
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(theme.BG if self.isChecked() else theme.LEGEND))
-        x = track.right() - 17 if self.isChecked() else track.left() + 3
-        p.drawEllipse(QRectF(x, track.top() + 3, 14, 14))
-        p.setPen(QColor(theme.TEXT if self.isChecked() else theme.MUTED))
-        p.drawText(QRectF(track.right() + 8, 0, self.width(), self.height()), Qt.AlignVCenter, self.text())
-        if self.hasFocus():
-            p.setPen(QColor(theme.GOLD))
-            p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(track.adjusted(-2, -2, 2, 2), 12, 12)
-
-
-class EffectCard(QFrame):
-    """Listede tek satır: efektin adı. Seçilince ayrıntıları (açıklama ve ayarlar) altında açılır."""
-    clicked = Signal(str)
-
-    def __init__(self, key, name, parent=None):
-        super().__init__(parent)
-        self.key = key
-        self.setObjectName("effect")
-        self.setProperty("selected", False)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.StrongFocus)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(12, 7, 12, 7)
-        row.setSpacing(6)
-        self.name = QLabel(name)
-        self.name.setObjectName("effName")
-        self.tag = QLabel("")
-        self.tag.hide()
-        self.arrow = QLabel("\u25B8")
-        self.arrow.setObjectName("effArrow")
-        row.addWidget(self.name)
-        row.addWidget(self.tag)
-        row.addStretch(1)
-        row.addWidget(self.arrow)
-        for w in (self.name, self.tag, self.arrow):
-            w.setAttribute(Qt.WA_TransparentForMouseEvents)
-
-    def set_selected(self, on):
-        if self.property("selected") != on:
-            self.setProperty("selected", on)
-            self.arrow.setText("\u25BE" if on else "\u25B8")
-            self.style().unpolish(self)
-            self.style().polish(self)
-            for w in self.findChildren(QLabel):
-                w.style().unpolish(w)
-                w.style().polish(w)
-
-    def set_tag(self, text, kind):
-        if not text:
-            self.tag.hide()
-            return
-        self.tag.setText(text)
-        self.tag.setObjectName("tagIdle" if kind == "idle" else "tagKb")
-        self.tag.style().unpolish(self.tag)
-        self.tag.style().polish(self.tag)
-        self.tag.show()
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.LeftButton and self.rect().contains(ev.position().toPoint()):
-            self.clicked.emit(self.key)
-
-    def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
-            self.clicked.emit(self.key)
-        else:
-            super().keyPressEvent(ev)
-
-
-DEFAULT_SWATCH = {}      # efekt -> renk düğmesindeki noktanın varsayılan rengi (renk seçilmemişken)
-
-
-def _color_dot(hex_):
-    """Renk düğmesinin yanındaki küçük renk noktası."""
-    pm = QPixmap(14, 14)
-    pm.fill(Qt.transparent)
-    pp = QPainter(pm)
-    pp.setRenderHint(QPainter.Antialiasing)
-    pp.setPen(QPen(QColor(theme.LINE), 1))
-    pp.setBrush(QColor(hex_))
-    pp.drawEllipse(1, 1, 12, 12)
-    pp.end()
-    return QIcon(pm)
-
-
-def _swatch_grid(on_pick, on_custom):
-    """Hazır renkler + "başka renk" düğmesi. (widget, {hex: düğme}, özel düğme) döndürür."""
-    sw = QGridLayout()
-    sw.setSpacing(8)
-    swatches = {}
-    for i, (name, hex_) in enumerate(PRESETS):
-        b = QPushButton()
-        b.setFixedSize(26, 26)
-        b.setToolTip(name)
-        b.setCursor(Qt.PointingHandCursor)
-        b.clicked.connect(lambda _=False, h=hex_: on_pick(h))
-        swatches[hex_] = b
-        sw.addWidget(b, i // 5, i % 5)
-    custom = QPushButton()
-    custom.setFixedSize(26, 26)
-    custom.setToolTip("Başka bir renk")
-    custom.setCursor(Qt.PointingHandCursor)
-    custom.clicked.connect(on_custom)
-    sw.addWidget(custom, 1, 3)
-    w = QWidget()
-    w.setLayout(sw)
-    return w, swatches, custom
-
-
-def _paint_swatches(swatches, custom, cur):
-    """Seçili rengi çerçeveler; hazır olmayan bir renk seçiliyse "başka renk" düğmesi o renge boyanır."""
-    is_preset = False
-    for hex_, b in swatches.items():
-        on = hex_ == cur
-        is_preset |= on
-        b.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
-                        % (hex_, theme.TEXT if on else theme.PLATE))
-    custom_on = bool(cur) and cur.startswith("#") and not is_preset
-    bg = cur if custom_on else ("qconicalgradient(cx:0.5, cy:0.5, angle:0, stop:0 #ff4a4a, stop:0.2 #ffd24a,"
-                                " stop:0.4 #4aff7a, stop:0.6 #4ad8ff, stop:0.8 #7a4aff, stop:1 #ff4a4a)")
-    custom.setStyleSheet("QPushButton{background:%s;border-radius:13px;border:2px solid %s;padding:0}"
-                         % (bg, theme.TEXT if custom_on else theme.PLATE))
-
-
-def _h2(text):
-    lb = QLabel(text)
-    lb.setObjectName("h2")
-    return lb
-
-
-def _small(text, name="note"):
-    lb = QLabel(text)
-    lb.setObjectName(name)
-    lb.setWordWrap(True)
-    return lb
-
-
-class MainWindow(QMainWindow):
+class MainWindow(UpdateMixin, QMainWindow):
     quit_requested = Signal()
 
     def __init__(self, controller, background=False):
@@ -633,7 +425,7 @@ class MainWindow(QMainWindow):
         self.own_mode = _small("")
         gl.addWidget(self.own_mode)
         gl.addSpacing(10)
-        gl.addWidget(_small("Bu program klavyenin belleğine yazmaz, her şey canlı çizilir."))
+        gl.addWidget(_small("Efektler canlı çizilir, klavyeye kaydedilmez. Uygulama kapanınca klavye eski ışığına döner."))
         gl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
         self.close_note = _small("")
         gl.addWidget(self.close_note)
@@ -751,70 +543,6 @@ class MainWindow(QMainWindow):
         if box.clickedButton() is ok:
             self.c.reset_all()
 
-    # ------------------------------------------------------------------ güncelleme
-    def check_updates(self, silent=False):
-        if PREVIEW or self.update_state["state"] in ("checking", "downloading"):
-            return
-        self.update_state.update(state="checking", silent=silent, error="")
-
-        def work():
-            try:
-                info = updater.check()
-                self.update_state.update(state="available" if info else "none", info=info)
-            except Exception as e:  # ağ yok, GitHub cevap vermedi vb.
-                self.update_state.update(state="error", error=str(e))
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def start_update(self):
-        info = self.update_state.get("info")
-        if not info:
-            return
-        if not updater.can_self_update() or not info.get("asset_url"):
-            webbrowser.open(info.get("url") or "https://github.com/" + updater.REPO + "/releases")
-            return
-        self.update_state.update(state="downloading", progress=0.0)
-
-        def work():
-            try:
-                path = updater.download(info["asset_url"],
-                                        progress=lambda f: self.update_state.update(progress=f))
-                self.update_state.update(state="ready", path=path)
-            except Exception as e:
-                self.update_state.update(state="error", error=str(e))
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _render_update(self):
-        if PREVIEW:
-            self.update_text.setText("Bu bir önizleme sürümü, kendini güncellemez. Asıl uygulaman ayrı çalışır; "
-                                     "önizlemeyi kapatınca klavyeyi geri alır.")
-            return
-        u = self.update_state
-        st = u["state"]
-        info = u.get("info") or {}
-        self.btn_check.setEnabled(st not in ("checking", "downloading"))
-        self.btn_update.setVisible(st in ("available", "downloading"))
-        self.btn_update.setEnabled(st == "available")
-        text = {
-            "idle": "Kullandığın sürüm: v%s" % __version__,
-            "checking": "Yeni sürüm denetleniyor...",
-            "none": "Güncelsin. Kullandığın sürüm: v%s" % __version__,
-            "available": "Yeni sürüm hazır: v%s (kullandığın v%s)" % (info.get("version", "?"), __version__),
-            "downloading": "İndiriliyor: %%%d" % int(u.get("progress", 0) * 100),
-            "ready": "Kuruluyor, uygulama yeniden başlayacak...",
-            "error": "Denetlenemedi. İnternet bağlantını kontrol et. (%s)" % u.get("error", ""),
-        }[st]
-        if st == "error" and u.get("silent"):
-            text = "Kullandığın sürüm: v%s" % __version__
-        if st == "available" and not updater.can_self_update():
-            self.btn_update.setText("Sürüm sayfasını aç")
-        self.update_text.setText(text)
-        if st == "ready" and not u.get("installing"):
-            u["installing"] = True
-            updater.install_and_restart(u["path"])
-            self.quit_requested.emit()
-
     # ------------------------------------------------------------------ döngü
     def tick(self):
         e = self.c.engine
@@ -897,7 +625,7 @@ class MainWindow(QMainWindow):
         self.btn_cycle.setChecked(cur == CYCLE)
         single = bool(cur) and cur != CYCLE
         self.btn_single.setChecked(single)
-        self.btn_single.setIcon(_color_dot(cur if single else (DEFAULT_SWATCH.get(eff) or "#ff4a1c")))
+        self.btn_single.setIcon(_color_dot(cur if single else "#ff4a1c"))
         live = EFFECT_COLORS.get(eff) == "live"
         self.color_note.setText(
             "Her nefeste klavye başka bir renge geçer." if live and cur == CYCLE else

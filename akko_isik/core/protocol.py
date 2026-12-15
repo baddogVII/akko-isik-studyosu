@@ -118,8 +118,8 @@ class Keyboard:
             self._drop()
         return ok
 
-    def _read_ledparam(self):
-        for _ in range(5):
+    def _read_ledparam(self, tries=5, wait=0.3):
+        for _ in range(tries):
             if not self._send(cmd(0x87)):
                 return None
             time.sleep(0.02)
@@ -129,8 +129,8 @@ class Keyboard:
                 return None
             r = r[1:] if len(r) == 65 else r
             if r and r[0] == 0x87:
-                return r[1:8]
-            time.sleep(0.3)
+                return list(r[1:8])
+            time.sleep(wait)
         return None
 
     def connect(self):
@@ -150,9 +150,17 @@ class Keyboard:
             if self.saved is None:
                 ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
                 self.saved = list(FALLBACK_PARAMS) if ours else list(cur)
+            if list(cur) == self.params:            # klavyede zaten istenen ayar var: belleğe yazma
+                self.sent = list(cur)
+                return True
+            if not self._gap_ok():                   # az önce yazıldı: set_params süre dolunca yazar
+                return True
             ok = self._write(self.params)
             time.sleep(0.2)
             return ok
+
+    def _gap_ok(self):
+        return time.monotonic() - self._last_write >= self.MIN_WRITE_GAP
 
     @property
     def music(self):
@@ -174,7 +182,7 @@ class Keyboard:
             self.params = p
             if self.closed or self.dev is None:
                 return False
-            if p == self.sent or time.monotonic() - self._last_write < self.MIN_WRITE_GAP:
+            if p == self.sent or not self._gap_ok():
                 return True
             return self._write(p)
 
@@ -204,7 +212,8 @@ class Keyboard:
         with self.lock:
             if self.closed or self.dev is None:
                 return False
-            return self._read_ledparam() is not None
+            # Kısa deneme: klavye yavaşsa animasyon uzun süre donmasın (bağlantı kopmuşsa motor yeniden bağlanır)
+            return self._read_ledparam(tries=3, wait=0.05) is not None
 
     def show(self, cols):
         with self.lock:
@@ -224,7 +233,12 @@ class Keyboard:
             if self.dev is not None:
                 self._send(viz_frame([0] * COLS))
                 if self.saved is not None and self.dev is not None:
-                    self._write(self.saved)
+                    current = self.sent if self.sent is not None else self._read_ledparam(tries=2, wait=0.05)
+                    if current != self.saved:            # eski ayar zaten klavyedeyse belleğe yeniden yazma
+                        left = self.MIN_WRITE_GAP - (time.monotonic() - self._last_write)
+                        if left > 0:                     # yazmalar arasındaki en kısa süreye uy
+                            time.sleep(left)
+                        self._write(self.saved)
             self._drop()
             self.saved = None
             if final:

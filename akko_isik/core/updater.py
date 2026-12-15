@@ -3,6 +3,7 @@
 Sürüm biçimi: MAJOR.MINOR.PATCH + isteğe bağlı aşama (a = alfa, b = beta, rc) ve numara.
 Örnek: 0.0.1a < 0.0.1a2 < 0.0.1b < 0.0.1rc1 < 0.0.1 < 0.0.2a
 """
+import hashlib
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import urllib.request
 from .. import REPO, __version__
 
 ASSET = "AkkoIsikStudyosu.exe"
+SUM_ASSET = ASSET + ".sha256"         # parmak izi (SHA-256); CI sürümle birlikte yayınlar
 _STAGES = {"a": 0, "b": 1, "rc": 2, "": 3}
 _RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(a|b|rc)?(\d*)$")
 
@@ -49,10 +51,13 @@ def latest_release(fetch=None):
         ver = parse(rel.get("tag_name", ""))
         if ver is None:
             continue
-        asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET), None)
+        assets = rel.get("assets", [])
+        asset = next((a for a in assets if a.get("name") == ASSET), None)
+        sums = next((a for a in assets if a.get("name") == SUM_ASSET), None)
         if best is None or ver > best[0]:
             best = (ver, {"version": rel["tag_name"].lstrip("v"), "url": rel.get("html_url"),
                           "asset_url": asset and asset.get("browser_download_url"),
+                          "sha256_url": sums and sums.get("browser_download_url"),
                           "notes": rel.get("body") or ""})
     return best and best[1]
 
@@ -67,23 +72,56 @@ def can_self_update():
     return sys.platform == "win32" and getattr(sys, "frozen", False)
 
 
-def download(url, progress=None):
-    """Yeni exe'yi geçici klasöre indirir, yolunu döndürür."""
+def parse_sum(text):
+    """'<64 onaltılık> [dosya adı]' biçimindeki parmak izi dosyasından özeti döndürür; geçersizse None."""
+    parts = (text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text)).split()
+    h = parts[0].lower() if parts else ""
+    return h if re.fullmatch(r"[0-9a-f]{64}", h) else None
+
+
+def download(url, progress=None, sha256_url=None, opener=None):
+    """Yeni exe'yi geçici klasöre indirir, denetler ve yolunu döndürür.
+
+    Dosya önce '.part' adıyla iner; boyutu sunucunun bildirdiğinden farklıysa ya da parmak izi tutmazsa
+    silinir ve hata verilir. Böylece yarım ya da bozuk bir exe asla kurulmaz."""
+    opener = opener or urllib.request.urlopen
     dest = os.path.join(tempfile.gettempdir(), "AkkoIsikStudyosu_yeni.exe")
+    part = dest + ".part"
+    expected = None
+    if sha256_url:
+        req = urllib.request.Request(sha256_url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
+        with opener(req, timeout=15) as r:
+            expected = parse_sum(r.read(4096))
+        if expected is None:
+            raise OSError("Güncellemenin parmak izi okunamadı")
     req = urllib.request.Request(url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
-    with urllib.request.urlopen(req, timeout=30) as r, open(dest, "wb") as f:
-        total = int(r.headers.get("Content-Length") or 0)
-        done = 0
-        while True:
-            chunk = r.read(64 * 1024)
-            if not chunk:
-                break
-            f.write(chunk)
-            done += len(chunk)
-            if progress and total:
-                progress(done / total)
-    if os.path.getsize(dest) < 1_000_000:
-        raise OSError("İndirilen dosya eksik görünüyor")
+    digest = hashlib.sha256()
+    try:
+        with opener(req, timeout=30) as r, open(part, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(64 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+                if progress and total:
+                    progress(done / total)
+        if total and done != total:
+            raise OSError("İndirme yarıda kesildi (%d / %d bayt)" % (done, total))
+        if done < 1_000_000:
+            raise OSError("İndirilen dosya eksik görünüyor")
+        if expected and digest.hexdigest() != expected:
+            raise OSError("İndirilen dosya bozuk (parmak izi tutmuyor)")
+        os.replace(part, dest)
+    except BaseException:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise
     return dest
 
 

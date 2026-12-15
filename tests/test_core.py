@@ -261,13 +261,13 @@ def test_akko_params_from_captures():
     assert bad["effect"] == "gokkusagi" and list(bad["akko"]) == ["akko_1"] and bad["akko"]["akko_1"]["bright"] == 4
 
 
-def test_akko_mode_drawn_by_keyboard_and_restored():
+def test_akko_mode_drawn_by_keyboard_and_restored(tmp_path):
     fake = protocol.FakeHid()
     e = Engine(fake, S.clean({"effect": "akko_11"}), idle_fn=lambda: 0)
     e.start()
     time.sleep(0.6)
     assert fake.ledparam == [11, 2, 4, 0x07, 255, 42, 42] and fake.frames == [] and e.status == "bagli"
-    c = Controller(e, "unused.json")
+    c = Controller(e, str(tmp_path / "a.json"))
     c.set_akko({"sub": 1, "speed": 0})
     time.sleep(0.2)
     assert fake.ledparam[:4] == [11, 4, 4, 0x17]
@@ -293,13 +293,13 @@ def test_fast_color_experiment():
     e.stop()
 
 
-def test_akko_preview_and_live_breathing():
+def test_akko_preview_and_live_breathing(tmp_path):
     fake = protocol.FakeHid()
     e = Engine(fake, S.clean({"effect": "akko_7"}), idle_fn=lambda: 0)
     e.start()
     time.sleep(0.4)
     assert e.pixels is not None and len(e.pixels) == len(__import__("akko_isik.core.layout", fromlist=["KEYS"]).KEYS)
-    c = Controller(e, "unused.json")
+    c = Controller(e, str(tmp_path / "a.json"))
     c.update({"effect": "nefes"})
     time.sleep(0.6)
     assert e.pixels is None and fake.ledparam[0] == 21 and len(set(fake.live[-15:])) > 3
@@ -342,14 +342,103 @@ def test_dalga_direction_experiment():
     e.stop()
 
 
-def test_rainbow_horizontal_flow_uses_keyboard_wave():
+def test_rainbow_horizontal_flow_uses_keyboard_wave(tmp_path):
     fake = protocol.FakeHid()
     e = Engine(fake, S.clean({"effect": "gokkusagi", "per": {"gokkusagi": {"anim": "yatay_sol"}}}), idle_fn=lambda: 0)
     e.start()
     time.sleep(0.4)
     assert fake.ledparam[:4] == [4, 2, 4, 0x17] and fake.frames == [] and e.pixels is not None
-    c = Controller(e, "unused.json")
+    c = Controller(e, str(tmp_path / "a.json"))
     c.update({"colors": {"gokkusagi": "#00ff00"}, "per": {"gokkusagi": {"anim": "yatay_sag", "speed": 2.5}}})
     time.sleep(0.3)
     assert fake.ledparam == [4, 0, 4, 0x08, 0, 255, 0]
     e.stop()
+
+
+def test_keyboard_memory_writes_only_when_needed():
+    """Klavyede zaten istenen ayar varsa bağlanırken, eski ayar zaten oradaysa bırakırken belleğe yazılmaz."""
+    fake = protocol.FakeHid(ledparam=protocol.music_params(None))      # önceki oturumdan kalmış: bizim mod
+    kb = protocol.Keyboard(fake)
+    assert kb.connect() and kb.writes == 0
+    kb.release()
+    assert fake.ledparam == protocol.FALLBACK_PARAMS and kb.writes == 1
+    w = kb.writes
+    assert kb.connect()
+    kb.set_params(protocol.FALLBACK_PARAMS)    # klavyede istenen ayar zaten eski ayar
+    time.sleep(0.1)
+    kb.set_params(protocol.FALLBACK_PARAMS)
+    kb.release(final=True)
+    assert kb.writes == w + 1                  # yalnızca bağlanma yazması; bırakırken yazma yok
+
+
+def test_release_waits_write_gap():
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    kb.MIN_WRITE_GAP = 0.5
+    assert kb.connect()
+    t0 = time.monotonic()
+    kb.release()
+    assert time.monotonic() - t0 >= 0.25 and fake.ledparam == [1, 3, 4, 7, 255, 0, 128]
+    t0 = time.monotonic()
+    assert kb.connect()                        # az önce yazıldı: bağlanma beklemez, yazma sonra gider
+    assert time.monotonic() - t0 < 0.3 and fake.ledparam == [1, 3, 4, 7, 255, 0, 128]
+    time.sleep(0.5)
+    kb.set_params(kb.params)
+    assert fake.ledparam == protocol.music_params(None)
+    kb.release(final=True)
+
+
+def test_idle_checked_once_per_second():
+    calls = []
+    e = Engine(None, S.clean({"idle_on": True}), idle_fn=lambda: calls.append(1) or 0, demo=True)
+    for n in range(30):
+        e._idle(100.0 + n / 30)
+    assert len(calls) == 1
+    e._idle(101.1)
+    assert len(calls) == 2
+
+
+class _Resp:
+    def __init__(self, data, length=None):
+        import io
+        self._b = io.BytesIO(data)
+        self.headers = {"Content-Length": str(len(data) if length is None else length)}
+
+    def read(self, n=-1):
+        return self._b.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_update_download_checks(tmp_path, monkeypatch):
+    import hashlib
+    import pytest
+    monkeypatch.setattr(updater.tempfile, "gettempdir", lambda: str(tmp_path))
+    exe = b"x" * 1_200_000
+    good = hashlib.sha256(exe).hexdigest()
+
+    def opener(files):
+        return lambda req, timeout=0: files[req.full_url]
+
+    path = updater.download("http://e", sha256_url="http://s",
+                            opener=opener({"http://e": _Resp(exe), "http://s": _Resp((good + "  a.exe\n").encode())}))
+    assert open(path, "rb").read() == exe
+    with pytest.raises(OSError, match="bozuk"):
+        updater.download("http://e", sha256_url="http://s",
+                         opener=opener({"http://e": _Resp(exe), "http://s": _Resp(("0" * 64).encode())}))
+    with pytest.raises(OSError, match="yarıda"):
+        updater.download("http://e", opener=opener({"http://e": _Resp(exe, length=2_000_000)}))
+    assert not os.path.exists(path + ".part")
+    assert updater.parse_sum(b"zz") is None
+    data = [{"tag_name": "v0.0.5a", "assets": [{"name": "AkkoIsikStudyosu.exe", "browser_download_url": "e"},
+                                               {"name": "AkkoIsikStudyosu.exe.sha256", "browser_download_url": "s"}]}]
+    assert updater.latest_release(lambda u: data)["sha256_url"] == "s"
+
+
+def test_tests_leave_no_files_behind():
+    root = os.path.join(os.path.dirname(__file__), "..")
+    assert not os.path.exists(os.path.join(root, "unused.json"))

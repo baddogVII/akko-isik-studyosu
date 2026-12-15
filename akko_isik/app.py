@@ -7,6 +7,7 @@ Seçenekler:
 """
 import argparse
 import logging
+import logging.handlers
 import os
 import sys
 import traceback
@@ -195,8 +196,10 @@ def main(argv=None):
 
     d = S.app_dir() if not shots else os.path.abspath(shots)
     os.makedirs(d, exist_ok=True)
-    logging.basicConfig(filename=os.path.join(d, "log.txt"), level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+    # Kayıt dosyası en fazla 1 MB; dolunca log.txt.1 olarak saklanır, daha eskisi silinir
+    handler = logging.handlers.RotatingFileHandler(os.path.join(d, "log.txt"), maxBytes=1_000_000,
+                                                   backupCount=1, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[handler])
     log.info("başlıyor v%s", __version__)
 
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)

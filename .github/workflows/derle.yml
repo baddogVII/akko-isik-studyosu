@@ -101,6 +101,14 @@ jobs:
           fi
           case "$VER" in *a*|*b*|*rc*) echo "on=true" >> "$GITHUB_OUTPUT";; *) echo "on=false" >> "$GITHUB_OUTPUT";; esac
 
+      - name: Parmak izi (uygulama güncellemeden sonra dosyayı bununla denetler)
+        if: steps.surum.outputs.yayinla == 'true'
+        shell: bash
+        run: |
+          cd dist
+          sha256sum AkkoIsikStudyosu.exe | sed 's/ \*/  /' > AkkoIsikStudyosu.exe.sha256
+          cat AkkoIsikStudyosu.exe.sha256
+
       - name: Sürümü yayınla
         if: steps.surum.outputs.yayinla == 'true'
         uses: softprops/action-gh-release@v2
@@ -108,6 +116,8 @@ jobs:
           tag_name: v${{ steps.surum.outputs.ver }}
           target_commitish: ${{ github.sha }}
           name: v${{ steps.surum.outputs.ver }}
-          files: dist/AkkoIsikStudyosu.exe
+          files: |
+            dist/AkkoIsikStudyosu.exe
+            dist/AkkoIsikStudyosu.exe.sha256
           body_path: surum_notlari/v${{ steps.surum.outputs.ver }}.md
           prerelease: ${{ steps.surum.outputs.on == 'true' }}

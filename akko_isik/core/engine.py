@@ -158,6 +158,7 @@ class Engine(threading.Thread):
         self.settings = settings
         self.sim = S.sim_from(settings)
         self.idle_fn = idle_fn
+        self._idle_secs, self._idle_checked = 0.0, -1e9     # boşta kalma süresi saniyede bir okunur
         self.kb_lane, self.sim_lane = Lane(), Lane()
         self.kb_akko, self.sim_akko = AkkoSim(), AkkoSim()
         self.pixels = None             # AkkoRGB önizlemesi: tuş başına renk (temsili)
@@ -173,6 +174,12 @@ class Engine(threading.Thread):
         self.experiment_text = ""
         self._halt = threading.Event()
         self.stopped = threading.Event()
+
+    def _idle(self, now):
+        if now - self._idle_checked >= 1.0:
+            self._idle_checked = now
+            self._idle_secs = self.idle_fn()
+        return self._idle_secs
 
     def key_event(self, col, down):
         if 0 <= col < COLS:
@@ -233,7 +240,7 @@ class Engine(threading.Thread):
                     events.append(self.events.popleft())
 
                 key, idle = s["effect"], False
-                if s["idle_on"] and self.idle_fn() >= s["idle_min"] * 60:
+                if s["idle_on"] and self._idle(now) >= s["idle_min"] * 60:
                     key, idle = s["idle_effect"], True
                 self.idle_active = idle
                 self.active_effect = key

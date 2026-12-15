@@ -51,24 +51,36 @@ def set_autostart(on):
         return False
 
 
+_LII = None
+
+
 def idle_seconds():
+    global _LII
     if not IS_WIN:
         return 0.0
     import ctypes
     from ctypes import wintypes
 
-    class LASTINPUTINFO(ctypes.Structure):
-        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+    if _LII is None:                                  # yapı bir kez tanımlanır
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+        _LII = LASTINPUTINFO
 
-    li = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+    li = _LII(ctypes.sizeof(_LII), 0)
     if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
         return 0.0
     now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
     return ((now - li.dwTime) & 0xFFFFFFFF) / 1000.0
 
 
+REHOOK_MS = 10 * 60 * 1000
+
+
 def start_key_hook(on_key):
-    """Genel düşük seviye klavye kancası. on_key(scan_code, basildi_mi). Tuşlar kaydedilmez."""
+    """Genel düşük seviye klavye kancası. on_key(scan_code, basildi_mi). Tuşlar kaydedilmez.
+
+    Windows, yanıtı geciken bir kancayı haber vermeden kaldırabilir (bilgisayar çok yoğunken). Bu yüzden
+    kanca REHOOK_MS'de bir yeniden kurulur: önce yenisi, sonra eskisi kaldırılır."""
     import ctypes
     from ctypes import wintypes
 
@@ -92,6 +104,11 @@ def start_key_hook(on_key):
     user32.GetMessageW.restype = wintypes.BOOL
     kernel32.GetModuleHandleW.argtypes = (wintypes.LPCWSTR,)
     kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+    user32.UnhookWindowsHookEx.argtypes = (wintypes.HHOOK,)
+    user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+    user32.SetTimer.argtypes = (wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p)
+    user32.SetTimer.restype = ctypes.c_size_t
+    WM_TIMER = 0x0113
 
     held, ready, state = set(), threading.Event(), {}
 
@@ -108,15 +125,25 @@ def start_key_hook(on_key):
                     on_key(code, False)
         return user32.CallNextHookEx(None, n_code, w_param, l_param)
 
+    def install():
+        return user32.SetWindowsHookExW(WH_KEYBOARD_LL, state["proc"], kernel32.GetModuleHandleW(None), 0)
+
     def loop():
         state["proc"] = HOOKPROC(proc)
-        state["hook"] = user32.SetWindowsHookExW(WH_KEYBOARD_LL, state["proc"],
-                                                 kernel32.GetModuleHandleW(None), 0)
+        state["hook"] = install()
         ready.set()
         if not state["hook"]:
             return
+        user32.SetTimer(None, 0, REHOOK_MS, None)          # bu iş parçacığına WM_TIMER gönderir
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == WM_TIMER and msg.hWnd is None:
+                new = install()
+                if new:
+                    old, state["hook"] = state["hook"], new
+                    user32.UnhookWindowsHookEx(old)
+                    held.clear()                            # kancasız kalınan sürede kaçan bırakmalar takılmasın
+                continue
             user32.TranslateMessage(ctypes.byref(msg))
             user32.DispatchMessageW(ctypes.byref(msg))
 

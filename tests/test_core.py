@@ -442,3 +442,50 @@ def test_update_download_checks(tmp_path, monkeypatch):
 def test_tests_leave_no_files_behind():
     root = os.path.join(os.path.dirname(__file__), "..")
     assert not os.path.exists(os.path.join(root, "unused.json"))
+
+
+def test_matrix_rain_falls_from_top():
+    import random
+    from akko_isik.core.effects import Matrix
+    random.seed(1)
+    m, t = Matrix(), 0.0
+    seen_full, falling = False, False
+    prev = None
+    for _ in range(120):
+        f = m.frame(t, 1 / 30)
+        assert len(f) == 16 and all(0 <= v <= 6 for v in f)
+        seen_full |= max(f) == 6
+        if prev is not None:
+            falling |= any(0 < f[i] < prev[i] for i in range(16))       # üst uç aşağı iniyor
+        prev, t = f, t + 1 / 30
+    assert seen_full and falling
+    assert S.defaults()["colors"]["matrix"] == "#00ff41"
+
+
+def test_schema2_file_gets_matrix_color_only(tmp_path):
+    p = tmp_path / "a.json"
+    p.write_text(json.dumps({"schema": 2, "effect": "ates", "colors": {"ates": "#ff4a1c"}}), encoding="utf-8")
+    s = S.load(str(p))
+    assert s["colors"] == {"ates": "#ff4a1c", "matrix": "#00ff41"} and s["schema"] == 3   # nefes geri eklenmez
+
+
+def test_renk2_and_ayri_experiments():
+    from akko_isik.core.engine import ayri_bands, renk2_cols
+    assert renk2_cols(1)[:7] == [1, 2, 3, 4, 5, 6, 1] and renk2_cols(25) is None
+    assert ayri_bands(7) == [0, 6] * 6 and ayri_bands(30) is None
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    e.start_experiment("renk2")
+    time.sleep(1.2)
+    assert fake.ledparam == [20, 4, 4, 0x02, 180, 180, 180] and fake.frames[-1][:6] == [1, 2, 3, 4, 5, 6]
+    e.stop_experiment()
+    time.sleep(1.2)
+    e.start_experiment("ayri")
+    time.sleep(1.2)
+    assert fake.ledparam == [20, 4, 4, 0x14, 0, 255, 0] and fake.bands[-1] == [6, 0] * 6
+    e.stop_experiment()
+    time.sleep(1.2)
+    assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
+    e.stop()

@@ -316,6 +316,43 @@ class Cylon(Effect):
         return list(self.trail)
 
 
+class Matrix(Effect):
+    """Matrix yağmuru. Klavye havada düşen bir nokta çizemez (sütunlar hep alttan dolar); bu yüzden bir akış
+    sütunu bir anda tepeye kadar yakar, sonra ışığın üst ucu aşağı inerek söner: ışık akıp düşüyormuş gibi görünür."""
+    RATE = 6.0            # saniyede yeni akış (ortalama)
+    HOLD = 0.06           # tepede bekleme
+
+    def reset(self):
+        self.streams = []     # (sütun, başlangıç, düşüş süresi)
+        self.last = [-9.0] * COLS
+        self.next_t = None
+
+    def frame(self, t, dt):
+        if self.next_t is None:
+            self.next_t = t
+        while t >= self.next_t:
+            free = [c for c in range(COLS) if t - self.last[c] > 0.35]       # aynı sütun hemen tekrarlanmasın
+            if free:
+                c = random.choice(free)
+                self.last[c] = t
+                self.streams.append((c, t, random.uniform(0.45, 1.3)))
+            self.next_t += random.expovariate(self.RATE)
+        h = [0.0] * COLS
+        alive = []
+        for c, t0, fall in self.streams:
+            age = t - t0
+            if age < self.HOLD:
+                v = float(MAXLV)
+            else:
+                v = MAXLV * (1 - (age - self.HOLD) / fall)
+            if v <= 0:
+                continue
+            alive.append((c, t0, fall))
+            h[c] = max(h[c], v)
+        self.streams = alive
+        return h
+
+
 class RenkDongusu(Effect):
     """Bütün klavye yumuşakça renkten renge geçer (hızlı renk komutuyla)."""
     LIVE = True
@@ -376,6 +413,8 @@ EFFECTS = [
     ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir.",
      Bloklar, "kendi"),
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
+    ("matrix", "Matrix yağmuru", "Sütunlar bir anda yanar, ışık yukarıdan aşağı akarak söner; yeşil kod yağmuru gibi.",
+     Matrix, "kendi"),
 ]
 EFFECT_KEYS = [e[0] for e in EFFECTS]
 AMBIENT_KEYS = [e[0] for e in EFFECTS if e[4] == "kendi"]

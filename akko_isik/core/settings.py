@@ -18,8 +18,9 @@ ALL_KEYS = EFFECT_KEYS + AKKO_KEYS                    # CustomRGB efektleri + Ak
 SIM_KEYS = ("effect", "per", "colors", "akko")                 # simülasyonda denenen ayarlar
 EFFECT_DEFAULT = {"speed": 1.0, "intensity": 1.0}
 LIMITS = {"speed": (0.3, 2.5), "intensity": (0.4, 1.5)}
-DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff"}
-SCHEMA = 2              # ayar dosyası biçimi: 1 = 0.0.1a, (yok) = 0.0.2a, 2 = 0.0.3a
+DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff",
+                  "matrix": "#00ff41"}
+SCHEMA = 3              # ayar dosyası biçimi: 1 = 0.0.1a, (yok) = 0.0.2a, 2 = 0.0.3a, 3 = 0.0.5a (Matrix yağmuru)
 
 DEFAULTS = {
     "schema": SCHEMA, "effect": "gokkusagi", "enabled": True,
@@ -121,13 +122,15 @@ def load(path):
         return defaults()
     s = clean(raw)
     old = raw.get("schema", 1) if isinstance(raw, dict) else SCHEMA
-    if old < SCHEMA:
+    if old < 2:
         # 0.0.3a: renk döngüsü ayrı efekt oldu; Gökkuşağı klavyenin kendi renklerini kullanır
         if s["colors"].get("gokkusagi") == CYCLE:
             del s["colors"]["gokkusagi"]
         for k, v in DEFAULT_COLORS.items():
             s["colors"].setdefault(k, v)
-        s["schema"] = SCHEMA
+    if old < 3:
+        s["colors"].setdefault("matrix", DEFAULT_COLORS["matrix"])     # 0.0.5a: yeni efekt, varsayılan rengiyle
+    s["schema"] = SCHEMA
     return s
 
 

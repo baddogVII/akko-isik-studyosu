@@ -87,6 +87,50 @@ DALGA_STEPS = [(s * 6.0 + 6.0, s, "%d/4: Dalga, alt mod %d. Dalga hangi yöne ak
                for s, note in enumerate(("bilinmiyor", "bilinmiyor", "Cloud Driver'da Aşağı", "Cloud Driver'da Yukarı"))]
 
 
+# Deneysel: müzik modunun renk ayarı 2 ("kırmızı-yeşil karışık"). Renk çubuğun yüksekliğine mi bağlı?
+RENK2_PARAMS = [20, 4, 4, 0x02, 180, 180, 180]
+RENK2_STEPS = [(8.0, "1/3: merdiven. Sütunlar soldan sağa 1, 2, 3, 4, 5, 6 yükseklikte tekrar eder. Renk yüksekliğe "
+                     "göre mi değişiyor (örneğin altta yeşil, üstte kırmızı)?"),
+               (14.0, "2/3: bütün sütunlar tam dolu. Hangi renkleri görüyorsun? Satıra göre mi, sütuna göre mi değişiyor?"),
+               (20.0, "3/3: bütün sütunlar alçak (2 seviye). Çubukların dışındaki tuşlar da yanıyor mu?")]
+
+
+def renk2_cols(t):
+    """Renk 2 testinde t saniyedeki 16 sütun yüksekliği; test bittiyse None."""
+    if t < 8:
+        return [float(i % 6 + 1) for i in range(COLS)]
+    if t < 14:
+        return [float(MAXLV)] * COLS
+    if t < 20:
+        return [2.0] * COLS
+    return None
+
+
+# Deneysel: müzik modunun Ayrı alt modu (seçenek 0x1_), Kesişme testi gibi tuş tuş ölçmek için. Yeşil.
+AYRI_PARAMS = music_params((0, 255, 0), option=1)
+AYRI_STEPS = [(6.0, "1/4: her satırda yalnızca ilk bant dolu. Her satırda yanan ilk ve son tuşu not et."),
+              (12.0, "2/4: her satırda yalnızca ikinci bant dolu. Yanan bölge birinciden farklı mı?"),
+              (18.0, "3/4: her satırda iki bant da dolu."),
+              (26.0, "4/4: merdiven. İlk bant en üst satırda 1, her satır aşağı indikçe 1 artar. Her satırda kaç tuş "
+                     "yanıyor?")]
+
+
+def ayri_bands(t):
+    """Ayrı testinde t saniyedeki 12 bant (satır başına 2); test bittiyse None."""
+    if t < 6:
+        return [6, 0] * 6
+    if t < 12:
+        return [0, 6] * 6
+    if t < 18:
+        return [6, 6] * 6
+    if t < 26:
+        out = []
+        for r in range(6):
+            out += [r + 1, 0]
+        return out
+    return None
+
+
 def kesisme_keys(level):
     """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
     return max(0, int(level) - 1)
@@ -264,6 +308,24 @@ class Engine(threading.Thread):
                         want = KESISME_PARAMS
                         self.experiment_text = next(txt for end, txt in KESISME_STEPS if t < end)
                         cols, kb_hex, pixels = [MAXLV] * COLS, None, kesisme_pixels(bands)
+                elif exp is not None and exp["kind"] == "renk2":
+                    t = now - exp["t0"]
+                    c2 = renk2_cols(t)
+                    if c2 is None:
+                        self.stop_experiment("Renk 2 testi bitti.")
+                    else:
+                        want = RENK2_PARAMS
+                        self.experiment_text = next(txt for end, txt in RENK2_STEPS if t < end)
+                        cols, kb_hex = c2, None
+                elif exp is not None and exp["kind"] == "ayri":
+                    t = now - exp["t0"]
+                    bands = ayri_bands(t)
+                    if bands is None:
+                        self.stop_experiment("Ayrı alt mod testi bitti.")
+                    else:
+                        want = AYRI_PARAMS
+                        self.experiment_text = next(txt for end, txt in AYRI_STEPS if t < end)
+                        cols, kb_hex = [MAXLV] * COLS, "#00ff00"     # ekranda temsili: geometri bilinmiyor
                 elif exp is not None:                       # Deneysel test her şeyin önüne geçer
                     t = now - exp["t0"]
                     rgb = fast_test_color(t)

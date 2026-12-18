@@ -32,3 +32,17 @@ Ayar: `07 14 04 04 14 00 FF 00` (Ayrı, yeşil). Bantlar Kesişme'deki gibi: 6 s
 
 ## Matrix yağmuru (0.0.5previewbeta, gerçek klavye videosu)
 Sütun bir anda tepeye kadar yanıp üst ucu aşağı inerek sönüyor; videoda akıp düşüyormuş gibi göründü.
+
+## Analiz oturumundan, 19 Aralık 2026
+Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfası). Gerçek klavyede bu projede denenmedi.
+- **Zamanlama:** iki rapor arasında en az ~12 ms bırak. 30 fps (33 ms) sorun değil; aynı karede birden çok paket
+  (ör. 0x07 ardından 0x0D) gidiyorsa araya bekleme koy.
+- **Uyku:** canlı mod uykudan ve USB sıfırlamasından sağ çıkıyor, uyanınca son kare geri geliyor. Uygulama uykuya
+  geçerken ve kapanırken eski ayarı geri yüklemeli, açılışta/uyanışta tam kare göndermeli. (Henüz yapılmadı.)
+- **Userpic (0x0C):** art arda yüklemeler kontrol uç noktasını kilitliyor, yeniden açmak düzeltmiyor. 0x8C eski veri
+  döndürüyor: userpic yalnız yazılır, kullanıcının deseni yedeklenemez. Uygulama 0x0C/0x8C kullanmıyor.
+- **Doğrulanmamış opcode'lar** (sharkfin listesi: 0x02 fabrika sıfırlama, 0x05 profil, 0x06 seçenekler, 0x12 uyku,
+  0x13/0x15 tek tuş...): gönderilmez, uygulamaya eklenmez. Canlı akış komutu yine yok.
+- **Donanım:** çip Yichip YC3121. Fn+E/R/T Bluetooth 1–3, Fn+Y 2.4G, Fn+U kablolu; hiçbiri kurtarma modu değil.
+  keeberry (WB32 çipli 5075B için) bu klavyeye uymaz, önerilmez. Tuş tuş canlı RGB için yol yok; yamalı firmware
+  yüklenmeyecek.

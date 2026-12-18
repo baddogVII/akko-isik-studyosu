@@ -39,6 +39,31 @@ The app uses Turkish names. Akko Cloud Driver's English version calls them:
 | Alt mod | Play mode |
 | Işıltı | Dazzle |
 
+The keyboard's own light modes (AkkoRGB), with the names Cloud Driver uses:
+
+| In the app (Turkish) | In Cloud Driver (English) |
+|---|---|
+| Her Zaman Açık | Always On |
+| Nefes | Breath |
+| Neon | Neon |
+| Dalga | Wave |
+| Dalgalanma | Ripple |
+| Yıldız Parıltısı | Stars twinkle |
+| Sabit Akış | Steady Stream |
+| Gölgeler Gibi | Like Shadows |
+| Yakınlaşma | Converage |
+| Sinüs Dalgası | Sine Wave |
+| Akan Nehir | Flowing Spring |
+| Güne Açan Çiçekler | Flowers Blooming |
+| Lazer | Laser |
+| Zirve Dönüşü | Peak Turn |
+| Eğimli Yağmur | Inclined rain |
+| Yağmur Damlası | Raindrop |
+| Meteor | Meteor |
+| Işık İzi | Light Trace |
+| Kuzey Işıkları | Aurora |
+| Sonsuz | Endless |
+
 ## Development
 ```
 pip install -r requirements.txt

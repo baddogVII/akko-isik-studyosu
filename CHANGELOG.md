@@ -3,6 +3,11 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.5a
+- Matrix yağmuru; Deneysel'e renk ayarı 2 ve Ayrı alt mod testleri (ikisi de gerçek klavyede doğrulandı).
+- Klavye belleğine daha az yazma, parmak izi denetimli güncelleme, donmayan bağlantı denetimi, kendini yenileyen tuş
+  algılama, 1 MB sınırlı kayıt dosyası. Ayrıntılar: `surum_notlari/v0.0.5a.md`.
+
 ## 0.0.4a
 - CustomRGB / AkkoRGB bölümleri; klavyenin 19 kendi animasyonu (alt mod, Işıltı/renk, hız, parlaklık), temsili canlandırma.
 - Dalga'nın gizli yatay yönleri; Gökkuşağı'na Sinüs dalgası ve Yatay akış.

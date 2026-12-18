@@ -15,6 +15,10 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
 4. **Yalnızca kullanıcı "yayınla" deyince yayınla:** sürüm numarasını artır (`akko_isik/__init__.py`),
    `surum_notlari/vX.md` ve `CHANGELOG.md` ekle, dalı `main`e ileri sararak birleştir ve gönder.
    CI, yayınlanmamış sürüm numarası için etiketi ve sürümü kendisi oluşturur.
+5. **Mevcut sürüme ek** (kullanıcı "yeni sürüm değil, mevcut sürüme ekle" derse): sürüm numarası değişmez.
+   `surum_notlari/vX.md` sonuna "ek" bölümü ve `CHANGELOG.md`'ye bir madde eklenir; `main`e giden commit mesajına
+   `[mevcut-surume-ekle]` yazılır. CI exe'yi ve parmak izini o sürümde yeniler, notları günceller, etiketi taşır.
+   Uygulaması o sürümde olanlara güncelleme görünmez; bunu kullanıcıya söyle.
 
 ## Sürüm numaraları
 - Yeni özellik: bir sonraki numara (`0.0.3a`, `0.0.4a`). `a` alfa, `b` beta, `rc` sürüm adayı.

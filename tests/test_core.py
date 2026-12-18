@@ -420,23 +420,74 @@ def test_update_download_checks(tmp_path, monkeypatch):
     monkeypatch.setattr(updater.tempfile, "gettempdir", lambda: str(tmp_path))
     exe = b"x" * 1_200_000
     good = hashlib.sha256(exe).hexdigest()
+    base = "https://github.com/%s/releases/download/v0.0.5a/" % updater.REPO
+    E, H = base + "AkkoIsikStudyosu.exe", base + "AkkoIsikStudyosu.exe.sha256"
 
     def opener(files):
         return lambda req, timeout=0: files[req.full_url]
 
-    path = updater.download("http://e", sha256_url="http://s",
-                            opener=opener({"http://e": _Resp(exe), "http://s": _Resp((good + "  a.exe\n").encode())}))
+    path = updater.download(E, sha256_url=H,
+                            opener=opener({E: _Resp(exe), H: _Resp((good + "  a.exe\n").encode())}))
     assert open(path, "rb").read() == exe
+    folder = os.path.dirname(path)
+    assert os.path.basename(folder).startswith(updater.TMP_PREFIX) and os.path.dirname(folder) == str(tmp_path)
     with pytest.raises(OSError, match="bozuk"):
-        updater.download("http://e", sha256_url="http://s",
-                         opener=opener({"http://e": _Resp(exe), "http://s": _Resp(("0" * 64).encode())}))
+        updater.download(E, sha256_url=H, opener=opener({E: _Resp(exe), H: _Resp(("0" * 64).encode())}))
     with pytest.raises(OSError, match="yarıda"):
-        updater.download("http://e", opener=opener({"http://e": _Resp(exe, length=2_000_000)}))
-    assert not os.path.exists(path + ".part")
+        updater.download(E, opener=opener({E: _Resp(exe, length=2_000_000)}))
+    # başarısız indirmeler ve önceki indirmenin klasörü geride kalmaz
+    assert [n for n in os.listdir(tmp_path) if n.startswith(updater.TMP_PREFIX)] == []
     assert updater.parse_sum(b"zz") is None
     data = [{"tag_name": "v0.0.5a", "assets": [{"name": "AkkoIsikStudyosu.exe", "browser_download_url": "e"},
                                                {"name": "AkkoIsikStudyosu.exe.sha256", "browser_download_url": "s"}]}]
     assert updater.latest_release(lambda u: data)["sha256_url"] == "s"
+
+
+def test_update_only_from_this_repo(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(updater.tempfile, "gettempdir", lambda: str(tmp_path))
+    good = "https://github.com/%s/releases/download/v1/AkkoIsikStudyosu.exe" % updater.REPO
+    for bad in ["http://github.com/%s/releases/download/v1/a.exe" % updater.REPO,
+                "https://github.com/baskasi/akko-isik-studyosu/releases/download/v1/a.exe",
+                "https://github.com.kotu.example/%s/releases/download/v1/a.exe" % updater.REPO,
+                "https://kotu.example/a.exe", "", None]:
+        assert not updater.allowed_url(bad)
+        with pytest.raises(OSError, match="güvenilir"):
+            updater.download(bad, opener=lambda *a, **k: pytest.fail("indirmeye başlamamalı"))
+    assert updater.allowed_url(good)
+    with pytest.raises(OSError, match="güvenilir"):
+        updater.download(good, sha256_url="https://kotu.example/s", opener=lambda *a, **k: pytest.fail("x"))
+    assert os.listdir(tmp_path) == []
+    # yönlendirmeler: yalnızca HTTPS ve GitHub
+    assert updater._allowed_redirect("https://release-assets.githubusercontent.com/x")
+    assert updater._allowed_redirect("https://objects.githubusercontent.com/x")
+    assert not updater._allowed_redirect("http://objects.githubusercontent.com/x")
+    assert not updater._allowed_redirect("https://githubusercontent.com.kotu.example/x")
+    assert not updater._allowed_redirect("https://kotu.example/x")
+    import urllib.request
+    req = urllib.request.Request(good)
+    with pytest.raises(OSError, match="yönlendirildi"):
+        updater._SafeRedirect().redirect_request(req, None, 302, "Found", {}, "https://kotu.example/a.exe")
+    assert updater._SafeRedirect().redirect_request(req, None, 302, "Found", {},
+                                                     "https://release-assets.githubusercontent.com/a") is not None
+
+
+def test_update_script(tmp_path, monkeypatch):
+    monkeypatch.setattr(updater.tempfile, "gettempdir", lambda: str(tmp_path))
+    folder = tmp_path / (updater.TMP_PREFIX + "abc")
+    folder.mkdir()
+    new_exe = folder / "AkkoIsikStudyosu.exe"
+    bat = updater.update_script(str(new_exe), r"C:\Uygulama %USERNAME%\Akko.exe", [11, 22])
+    assert os.path.dirname(bat) == str(folder)
+    text = open(bat, encoding="utf-8").read()
+    assert "%%USERNAME%%" in text and "%USERNAME%" not in text.replace("%%USERNAME%%", "")
+    assert 'PID eq 11' in text and 'PID eq 22' in text
+    assert text.rstrip().endswith('rmdir /s /q "%s"' % folder)
+    # beklenmeyen bir klasörde yalnızca betiğin kendisi silinir
+    other = tmp_path / "baska"
+    other.mkdir()
+    text = open(updater.update_script(str(other / "a.exe"), r"C:\a.exe", [1]), encoding="utf-8").read()
+    assert "rmdir" not in text and text.rstrip().endswith('del "%~f0"')
 
 
 def test_tests_leave_no_files_behind():

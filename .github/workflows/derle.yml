@@ -5,6 +5,8 @@ on:
     branches: ["**"]          # her dal derlenir ve test edilir; onizleme/* önizleme exe'si üretir, main sürüm yayınlar
   workflow_dispatch:
 
+# Yazma izni gerekli: her dal ekran görüntülerini ci-ekran dalına gönderir, main sürüm yayınlar.
+# Dışarıdan eylemler değişmesin diye sürüm etiketiyle değil, sabit commit özetiyle çağrılır.
 permissions:
   contents: write
 
@@ -17,9 +19,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
@@ -73,7 +75,7 @@ jobs:
           git commit -qm "ekran ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-ekran
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: AkkoIsikStudyosu-exe
           path: dist/AkkoIsikStudyosu.exe
@@ -89,11 +91,15 @@ jobs:
         id: surum
         if: github.ref == 'refs/heads/main'
         shell: bash
+        env:
+          EK: ${{ contains(github.event.head_commit.message, '[mevcut-surume-ekle]') }}
         run: |
           VER=$(python -c "import akko_isik; print(akko_isik.__version__)")
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$VER" >/dev/null; then
             echo "v$VER zaten yayınlanmış"; echo "yayinla=false" >> "$GITHUB_OUTPUT"
+            # Sürüm numarası değişmeden mevcut sürümün exe'sini yenilemek için commit mesajına [mevcut-surume-ekle] yazılır
+            if [ "$EK" = "true" ]; then echo "mevcut sürüme ek yapılacak"; echo "ek=true" >> "$GITHUB_OUTPUT"; fi
           elif [ ! -f "surum_notlari/v$VER.md" ]; then
             echo "surum_notlari/v$VER.md yok, yayınlanmıyor"; echo "yayinla=false" >> "$GITHUB_OUTPUT"
           else
@@ -102,7 +108,7 @@ jobs:
           case "$VER" in *a*|*b*|*rc*) echo "on=true" >> "$GITHUB_OUTPUT";; *) echo "on=false" >> "$GITHUB_OUTPUT";; esac
 
       - name: Parmak izi (uygulama güncellemeden sonra dosyayı bununla denetler)
-        if: steps.surum.outputs.yayinla == 'true'
+        if: steps.surum.outputs.yayinla == 'true' || steps.surum.outputs.ek == 'true'
         shell: bash
         run: |
           cd dist
@@ -111,7 +117,7 @@ jobs:
 
       - name: Sürümü yayınla
         if: steps.surum.outputs.yayinla == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ steps.surum.outputs.ver }}
           target_commitish: ${{ github.sha }}
@@ -121,3 +127,16 @@ jobs:
             dist/AkkoIsikStudyosu.exe.sha256
           body_path: surum_notlari/v${{ steps.surum.outputs.ver }}.md
           prerelease: ${{ steps.surum.outputs.on == 'true' }}
+
+      - name: Mevcut sürüme ek (exe, parmak izi ve notlar yenilenir, etiket bu commit'e taşınır)
+        if: steps.surum.outputs.ek == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.surum.outputs.ver }}"
+          gh release upload "$TAG" dist/AkkoIsikStudyosu.exe dist/AkkoIsikStudyosu.exe.sha256 --clobber
+          gh release edit "$TAG" --notes-file "surum_notlari/$TAG.md"
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+          gh release view "$TAG" --json assets -q '.assets[] | .name + " " + (.size|tostring)'

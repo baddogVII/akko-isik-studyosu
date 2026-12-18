@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import shutil
+import urllib.parse
 import urllib.request
 
 from .. import REPO, __version__
@@ -18,6 +20,30 @@ ASSET = "AkkoIsikStudyosu.exe"
 SUM_ASSET = ASSET + ".sha256"         # parmak izi (SHA-256); CI sürümle birlikte yayınlar
 _STAGES = {"a": 0, "b": 1, "rc": 2, "": 3}
 _RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(a|b|rc)?(\d*)$")
+TMP_PREFIX = "AkkoIsikStudyosu_"      # güncelleme dosyaları her seferinde bu adla başlayan yeni bir klasöre iner
+
+
+def allowed_url(url):
+    """Güncelleme yalnızca bu deponun GitHub sürümlerinden (HTTPS) indirilir."""
+    return str(url or "").startswith("https://github.com/%s/releases/download/" % REPO)
+
+
+def _allowed_redirect(url):
+    """GitHub indirmeyi kendi dosya sunucusuna yönlendirir; yalnızca HTTPS ve GitHub adreslerine izin verilir."""
+    u = urllib.parse.urlsplit(str(url or ""))
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and (host == "github.com" or host.endswith(".githubusercontent.com"))
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _allowed_redirect(newurl):
+            raise OSError("Güncelleme beklenmeyen bir adrese yönlendirildi")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _safe_open(req, timeout=30):
+    return urllib.request.build_opener(_SafeRedirect).open(req, timeout=timeout)
 
 
 def parse(v):
@@ -79,24 +105,41 @@ def parse_sum(text):
     return h if re.fullmatch(r"[0-9a-f]{64}", h) else None
 
 
+def _remove_old_folders():
+    """Önceki indirmelerden kalan (kurulmamış) klasörleri siler."""
+    tmp = tempfile.gettempdir()
+    try:
+        names = os.listdir(tmp)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(tmp, name)
+        if name.startswith(TMP_PREFIX) and os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path, ignore_errors=True)
+
+
 def download(url, progress=None, sha256_url=None, opener=None):
     """Yeni exe'yi geçici klasöre indirir, denetler ve yolunu döndürür.
 
     Dosya önce '.part' adıyla iner; boyutu sunucunun bildirdiğinden farklıysa ya da parmak izi tutmazsa
     silinir ve hata verilir. Böylece yarım ya da bozuk bir exe asla kurulmaz."""
-    opener = opener or urllib.request.urlopen
-    dest = os.path.join(tempfile.gettempdir(), "AkkoIsikStudyosu_yeni.exe")
+    if not allowed_url(url) or (sha256_url and not allowed_url(sha256_url)):
+        raise OSError("Güncelleme adresi güvenilir değil, indirilmedi")
+    opener = opener or _safe_open
+    _remove_old_folders()
+    folder = tempfile.mkdtemp(prefix=TMP_PREFIX, dir=tempfile.gettempdir())
+    dest = os.path.join(folder, ASSET)
     part = dest + ".part"
-    expected = None
-    if sha256_url:
-        req = urllib.request.Request(sha256_url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
-        with opener(req, timeout=15) as r:
-            expected = parse_sum(r.read(4096))
-        if expected is None:
-            raise OSError("Güncellemenin parmak izi okunamadı")
-    req = urllib.request.Request(url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
-    digest = hashlib.sha256()
     try:
+        expected = None
+        if sha256_url:
+            req = urllib.request.Request(sha256_url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
+            with opener(req, timeout=15) as r:
+                expected = parse_sum(r.read(4096))
+            if expected is None:
+                raise OSError("Güncellemenin parmak izi okunamadı")
+        req = urllib.request.Request(url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
+        digest = hashlib.sha256()
         with opener(req, timeout=30) as r, open(part, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             done = 0
@@ -117,10 +160,7 @@ def download(url, progress=None, sha256_url=None, opener=None):
             raise OSError("İndirilen dosya bozuk (parmak izi tutmuyor)")
         os.replace(part, dest)
     except BaseException:
-        try:
-            os.remove(part)
-        except OSError:
-            pass
+        shutil.rmtree(folder, ignore_errors=True)
         raise
     return dest
 
@@ -144,13 +184,30 @@ def install_and_restart(new_exe):
     parent = os.getppid()
     if parent and parent != pids[0]:
         pids.append(parent)            # tek dosyalık exe'nin başlatıcısı da kapanmalı
-    bat = os.path.join(tempfile.gettempdir(), "akko_guncelle.bat")
+    bat = update_script(new_exe, target, pids)
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000,          # CREATE_NO_WINDOW
+                     env=clean_env(os.environ), cwd=tempfile.gettempdir())
+
+
+def _bat_path(p):
+    return str(p).replace("%", "%%")          # toplu iş dosyasında % değişken başlatır
+
+
+def update_script(new_exe, target, pids):
+    """Değiştirme betiğini, yeni exe'nin indiği klasöre yazar ve yolunu döndürür.
+
+    Betik eski süreçlerin kapanmasını bekler, exe'yi değiştirir, yeni sürümü başlatır ve en sonda
+    kendisiyle birlikte o klasörü siler (klasör yalnızca TMP_PREFIX ile başlıyorsa)."""
+    folder = os.path.dirname(os.path.abspath(new_exe))
+    bat = os.path.join(folder, "guncelle.bat")
     waits = "".join(
         ':bekle%d\r\ntasklist /FI "PID eq %d" | find "%d" >nul && (timeout /t 1 /nobreak >nul & goto bekle%d)\r\n'
         % (i, pid, pid, i) for i, pid in enumerate(pids))
+    cleanup = ('cd /d "%s"\r\nrmdir /s /q "%s"\r\n' % (_bat_path(tempfile.gettempdir()), _bat_path(folder))
+               if os.path.basename(folder).startswith(TMP_PREFIX) else 'del "%~f0"\r\n')
     with open(bat, "w", encoding="utf-8") as f:
         f.write('@echo off\r\nchcp 65001 >nul\r\n' + waits +
                 'timeout /t 1 /nobreak >nul\r\n'
-                'move /y "%s" "%s" >nul\r\nstart "" "%s"\r\ndel "%%~f0"\r\n' % (new_exe, target, target))
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000,          # CREATE_NO_WINDOW
-                     env=clean_env(os.environ), cwd=tempfile.gettempdir())
+                'move /y "%s" "%s" >nul\r\nstart "" "%s"\r\n' % (_bat_path(new_exe), _bat_path(target),
+                                                                    _bat_path(target)) + cleanup)
+    return bat

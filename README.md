@@ -1,35 +1,51 @@
-# Akko Işık Stüdyosu
+**English** | [Türkçe](README.tr.md)
 
-Akko 5075B Plus (USB `3151:4015`, stok firmware) klavyenin ışıklarını canlı efektlerle süren Windows uygulaması.
-Efektler canlı çizilir; uygulama kapanınca klavye eski ışığına döner. Klavyenin ışık modu ayarı
-klavyenin belleğinde tutulduğu için mod değişiklikleri seyrek yazılır (en fazla saniyede bir, gerekmedikçe hiç).
+# Akko Light Studio (Akko Işık Stüdyosu)
 
-## Kurulum
-[Sürümler](https://github.com/baddogVII/akko-isik-studyosu/releases) sayfasından en son `AkkoIsikStudyosu.exe`
-dosyasını indirip çalıştırın. Cloud Driver açıksa önce tamamen kapatın (sistem tepsisindeki simgesi dahil).
+A Windows app that drives the lighting of the **Akko 5075B Plus** keyboard (USB `3151:4015`, stock firmware)
+with live effects. Effects are drawn live; when the app closes, the keyboard returns to its previous lighting.
+The keyboard keeps its light mode setting in its own memory, so the app writes mode changes rarely
+(at most once per second, and not at all unless needed).
 
-Sonraki güncellemeler uygulamanın içinden gelir: **Ayarlar > Güncelleme**.
+> The app's interface is currently in **Turkish** only. Unofficial project, not affiliated with Akko.
+> It never modifies the keyboard's firmware.
 
-## Özellikler
-- Klavyenin birebir çizimi ve canlı ışık önizlemesi
-- **CustomRGB:** uygulamanın çizdiği 12 efekt (tuşa basınca tepki verenler ve kendi kendine akanlar);
-  efekt başına hız, yoğunluk, renk ve animasyon
-- **AkkoRGB:** klavyenin kendi 19 animasyonu (alt mod, Işıltı/renk, hız, parlaklık) ve ekranda temsili canlandırması
-- Simülasyon modu: önce ekranda dene, sonra klavyeye uygula
-- Sistem tepsisinde arka planda çalışma, tepsiden efekt seçme, Windows açılınca başlatma
-- Bilgisayar boştayken ekran koruyucu efekti
-- Uygulama içi güncelleme (indirilen dosya boyut ve parmak izi ile denetlenir)
-- Ayarlar > Deneysel: klavye protokolünü denemek için testler
+## Installation
+Download the latest `AkkoIsikStudyosu.exe` from the [Releases](https://github.com/baddogVII/akko-isik-studyosu/releases)
+page and run it. If Akko Cloud Driver is open, quit it completely first (including its system tray icon).
 
-Ayarlar ve kayıt dosyası (`log.txt`, en fazla 1 MB) `%APPDATA%\AkkoIsikStudyosu` klasöründedir.
+Later updates come from inside the app: **Ayarlar > Güncelleme** (Settings > Update).
 
-## Geliştirme
+## Features
+- An exact drawing of the keyboard with a live lighting preview
+- **CustomRGB:** 13 effects drawn by the app (ones that react to key presses and ones that run on their own);
+  speed, intensity, colour and animation per effect
+- **AkkoRGB:** the keyboard's own 19 light modes (play mode, Dazzle/colour, speed, brightness), each with an
+  on-screen animation that shows what it looks like
+- Simulation mode: try an effect on screen first, then apply it to the keyboard
+- Runs in the background from the system tray; pick effects from the tray; start with Windows
+- Screen-saver effect while the computer is idle
+- In-app updates (the downloaded file is checked by size and SHA-256 fingerprint)
+- **Ayarlar > Deneysel** (Settings > Experimental): tests for exploring the keyboard protocol
+
+Settings and the log file (`log.txt`, at most 1 MB) are in `%APPDATA%\AkkoIsikStudyosu`.
+
+## Terms
+The app uses Turkish names. Akko Cloud Driver's English version calls them:
+
+| In the app (Turkish) | In Cloud Driver (English) |
+|---|---|
+| Işık modu | Light mode |
+| Alt mod | Play mode |
+| Işıltı | Dazzle |
+
+## Development
 ```
 pip install -r requirements.txt
-python main.py            # uygulama
-python main.py --demo     # klavye olmadan önizleme
-python -m pytest tests    # çekirdek testleri (Qt gerekmez)
+python main.py            # the app
+python main.py --demo     # preview without a keyboard
+python -m pytest tests    # core tests (no Qt needed)
 ```
-`akko_isik/core` Qt'ye bağlı değildir (protokol, düzen, efektler, motor, ayarlar, güncelleme).
-`akko_isik/ui` PySide6 arayüzüdür: `main_window.py` ana pencere, `widgets.py` küçük yapı taşları,
-`updates.py` güncelleme bölümü, `keyboard_view.py` klavye çizimi.
+`akko_isik/core` does not depend on Qt (protocol, layout, effects, engine, settings, updates).
+`akko_isik/ui` is the PySide6 interface: `main_window.py` main window, `widgets.py` small building blocks,
+`updates.py` update section, `keyboard_view.py` keyboard drawing.

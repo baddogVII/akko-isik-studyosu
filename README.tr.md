@@ -25,6 +25,10 @@ Sonraki güncellemeler uygulamanın içinden gelir: **Ayarlar > Güncelleme**.
 
 Ayarlar ve kayıt dosyası (`log.txt`, en fazla 1 MB) `%APPDATA%\AkkoIsikStudyosu` klasöründedir.
 
+## Klavyenin teknik bilgileri
+VID/PID, cihaz kimliği, firmware, çip, komutlar ve ışık modu numaraları:
+[docs/KLAVYE.md](docs/KLAVYE.md).
+
 ## Geliştirme
 ```
 pip install -r requirements.txt

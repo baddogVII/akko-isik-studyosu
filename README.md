@@ -30,6 +30,10 @@ Later updates come from inside the app: **Ayarlar > Güncelleme** (Settings > Up
 
 Settings and the log file (`log.txt`, at most 1 MB) are in `%APPDATA%\AkkoIsikStudyosu`.
 
+## Keyboard details
+VID/PID, device ID, firmware, chip, commands and light mode numbers:
+[docs/KEYBOARD.md](docs/KEYBOARD.md).
+
 ## Terms
 The app uses Turkish names. Akko Cloud Driver's English version calls them:
 

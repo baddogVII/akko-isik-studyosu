@@ -458,9 +458,9 @@ class MainWindow(UpdateMixin, QMainWindow):
         dl.addWidget(self.btn_dalga, 0, Qt.AlignLeft)
         dl.addSpacing(12)
         dl.addWidget(_h2("Çubuklarda renk ayarı 2"))
-        dl.addWidget(_small("Müzik modunun daha önce \"kırmızı-yeşil karışık\" görünen renk ayarı. Rengin çubuğun "
-                            "yüksekliğine göre değişip değişmediğini (ses göstergesi gibi) öğrenmek için. Test yaklaşık "
+        dl.addWidget(_small("Müzik modunun daha önce \"kırmızı-yeşil karışık\" görünen renk ayarı. Test yaklaşık "
                             "20 saniye sürer, 3 adım. Klavyenin belleğine 1 kez yazar; test bitince eski ayar geri gelir."))
+        dl.addWidget(_small("Sonuç (gerçek klavye): çubuğun içi kırmızı, dışındaki bütün tuşlar yeşil yanıyor.", "muted"))
         self.btn_renk2 = QPushButton("Renk 2 testini başlat")
         self.btn_renk2.clicked.connect(lambda: self.c.start_experiment("renk2"))
         dl.addWidget(self.btn_renk2, 0, Qt.AlignLeft)
@@ -469,6 +469,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         dl.addWidget(_small("Kesişme testinin aynısı, Ayrı alt modu için: hangi tuşların yandığı henüz tuş tuş "
                             "ölçülmedi. Test yaklaşık 26 saniye sürer, 4 adım, yeşil. Ekrandaki klavye bu testte yalnızca "
                             "temsili; gerçek klavyeye bak ve her adımda yanan tuşları not et. Klavyenin belleğine 1 kez yazar."))
+        dl.addWidget(_small("Sonuç (gerçek klavye): her satır ortadan iki yana açılıyor; merdivende ortalanmış bir "
+                            "piramit çıkıyor.", "muted"))
         self.btn_ayri = QPushButton("Ayrı alt mod testini başlat")
         self.btn_ayri.clicked.connect(lambda: self.c.start_experiment("ayri"))
         dl.addWidget(self.btn_ayri, 0, Qt.AlignLeft)

@@ -4,7 +4,9 @@ Doğrulanmış kurallar:
 - Vendor arayüzü usage_page 0xFFFF, usage 0x02. 64 bayt feature report, başa rapor kimliği 0x00.
 - 0x0D canlı çerçeve flash'a yazmaz; seviyeler 0..6 (9+ firmware hatası).
 - Müzik modu (20) opt alt yarısı renk bayrağı: 0 klavyenin renkleri, 1 dönen renk döngüsü,
-  2 kırmızı-yeşil, 3 hep kırmızı, 4 VERİLEN RGB, 5+ hiçbir şey çizmez.
+  2 çubuk kırmızı + çubuk dışı bütün tuşlar yeşil, 3 hep kırmızı, 4 VERİLEN RGB, 5+ hiçbir şey çizmez.
+- Müzik modu alt modları (opt üst yarısı): 0 Dik (16 sütun alttan dolar), 1 Ayrı (6 satır ortadan iki yana açılır),
+  2 Kesişme (6 satır soldan sağa dolar). Ayrıntı: notlar/klavye_bulgulari.md
 - Eski ayarın bayrağını taşımak çubukları görünmez yapar: music_params() kullan.
 """
 import threading
@@ -14,8 +16,8 @@ VID, PID = 0x3151, 0x4015
 USAGE_PAGE, USAGE = 0xFFFF, 0x02
 COLS, MAXLV = 16, 6
 MODE_MUSIC1, MODE_MUSIC2, MODE_SPRING = 20, 22, 11
-OPT_DIK = 0
-FLAG_PALETTE, FLAG_CYCLE, FLAG_COLOR = 0, 1, 4
+OPT_DIK, OPT_AYRI, OPT_KESISME = 0, 1, 2
+FLAG_PALETTE, FLAG_CYCLE, FLAG_REDGREEN, FLAG_COLOR = 0, 1, 2, 4
 CYCLE = "cycle"            # set_color(CYCLE): klavyenin kendi dönen renk döngüsü (bayrak 1)
 FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
 

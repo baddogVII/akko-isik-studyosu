@@ -60,7 +60,6 @@ The keyboard's own light modes (AkkoRGB), with the names Cloud Driver uses:
 | Eğimli Yağmur | Inclined rain |
 | Yağmur Damlası | Raindrop |
 | Meteor | Meteor |
-| Işık İzi | Light Trace |
 | Kuzey Işıkları | Aurora |
 | Sonsuz | Endless |
 

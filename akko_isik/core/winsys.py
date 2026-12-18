@@ -73,6 +73,46 @@ def idle_seconds():
     return ((now - li.dwTime) & 0xFFFFFFFF) / 1000.0
 
 
+def start_power_watch(on_suspend, on_resume):
+    """Uyku/uyanma bildirimi (pencere gerektirmez). on_suspend Windows'un iş parçacığında çağrılır ve uyku,
+    o dönene kadar (en fazla ~2 sn) bekler. Kayıt tanıtıcısı döner; başarısızsa RuntimeError."""
+    import ctypes
+    from ctypes import wintypes
+
+    PBT_APMSUSPEND, PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC = 0x4, 0x7, 0x12
+    DEVICE_NOTIFY_CALLBACK = 2
+    CALLBACK = ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p)
+
+    class SUBSCRIBE(ctypes.Structure):
+        _fields_ = [("Callback", CALLBACK), ("Context", ctypes.c_void_p)]
+
+    state = {"asleep": False}
+
+    def cb(_ctx, kind, _setting):
+        try:
+            if kind == PBT_APMSUSPEND and not state["asleep"]:
+                state["asleep"] = True
+                on_suspend()
+            elif kind in (PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC) and state["asleep"]:
+                state["asleep"] = False
+                on_resume()
+        except Exception:
+            pass
+        return 0
+
+    powrprof = ctypes.WinDLL("powrprof", use_last_error=True)
+    fn = powrprof.PowerRegisterSuspendResumeNotification
+    fn.argtypes = (wintypes.DWORD, ctypes.POINTER(SUBSCRIBE), ctypes.POINTER(ctypes.c_void_p))
+    fn.restype = wintypes.DWORD
+    params = SUBSCRIBE(CALLBACK(cb), None)
+    handle = ctypes.c_void_p()
+    err = fn(DEVICE_NOTIFY_CALLBACK, ctypes.byref(params), ctypes.byref(handle))
+    if err:
+        raise RuntimeError("Uyku bildirimi kaydedilemedi (hata %d)" % err)
+    start_power_watch._keep = (params, handle)        # çöp toplayıcı geri çağrıyı silmesin
+    return handle
+
+
 REHOOK_MS = 10 * 60 * 1000
 
 

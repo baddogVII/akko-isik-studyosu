@@ -214,6 +214,8 @@ class Engine(threading.Thread):
         self.color_hex = None
         self.idle_active = False
         self.paused = False            # önizleme sürümü çalışırken klavyeyi ona bırak
+        self.sleeping = False          # bilgisayar uykuya geçiyor/uykuda: klavyeyi eski ışığına bırak
+        self._asleep = threading.Event()
         self.experiment = None         # Deneysel: {"kind": "mod25" | "hizli", "t0": ...}
         self.experiment_text = ""
         self._halt = threading.Event()
@@ -263,6 +265,17 @@ class Engine(threading.Thread):
     def stop_experiment(self, text=""):
         self.experiment = None
         self.experiment_text = text
+
+    def suspend(self, timeout=1.8):
+        """Bilgisayar uykuya geçiyor: klavyeye eski ışığını geri yükler. Yükleme bitene dek (en fazla timeout) bekler."""
+        self._asleep.clear()
+        self.sleeping = True
+        if self.is_alive() and not self.demo:
+            self._asleep.wait(timeout)
+
+    def resume(self):
+        """Uyanış: motor klavyeye yeniden bağlanır ve tam kareyi baştan gönderir."""
+        self.sleeping = False
 
     def stop(self):
         self._halt.set()
@@ -354,11 +367,13 @@ class Engine(threading.Thread):
 
                 if self.demo:
                     self.status = "demo"
-                elif self.paused or not s["enabled"]:
+                elif self.paused or self.sleeping or not s["enabled"]:
                     if connected:
                         self.kb.release()
                         connected = False
-                    self.status = "duraklatildi" if self.paused else "durduruldu"
+                    if self.sleeping:
+                        self._asleep.set()
+                    self.status = ("uyku" if self.sleeping else "duraklatildi" if self.paused else "durduruldu")
                 else:
                     if not connected and now >= next_try:
                         self.status = "araniyor"

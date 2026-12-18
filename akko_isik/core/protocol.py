@@ -79,6 +79,8 @@ class Keyboard:
     # SET_LEDPARAM (0x07) klavyenin kalıcı belleğine yazar (kablo çıkarılıp takılınca ayar duruyor; Aralık 2026).
     # Belleği korumak için iki yazma arasında en az bu kadar beklenir; aradaki değişikliklerden yalnızca sonuncusu gider.
     MIN_WRITE_GAP = 1.0
+    # İki rapor arasında en az bu kadar beklenir (sharkfin: RongYuan klavyeleri ~12 ms'den sık raporda takılabiliyor).
+    MIN_SEND_GAP = 0.012
 
     """Bağlan (eski ayarı kaydet, müzik moduna geç), canlı çiz, eski ayarı geri yükle."""
 
@@ -90,6 +92,7 @@ class Keyboard:
         self.sent = None                       # klavyeye en son yazılan ayar
         self.writes = 0
         self._last_write = -1e9
+        self._last_send = -1e9
         self.closed = False
         self._hb = 0.0
         self.lock = threading.Lock()
@@ -112,6 +115,10 @@ class Keyboard:
         self.sent = None
 
     def _send(self, buf):
+        left = self.MIN_SEND_GAP - (time.monotonic() - self._last_send)
+        if left > 0:                                   # aynı karede ikinci paket: kısa bekle
+            time.sleep(left)
+        self._last_send = time.monotonic()
         try:
             ok = self.dev.send_feature_report(bytes([0x00] + buf)) >= 0
         except (OSError, ValueError, AttributeError):

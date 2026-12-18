@@ -22,7 +22,7 @@ from .core import layout, settings as S
 from .core.akko_modes import MODES as AKKO_MODES, key_of as akko_key
 from .core.effects import EFFECTS
 from .core.engine import Controller, Engine
-from .core.winsys import IS_WIN, start_key_hook
+from .core.winsys import IS_WIN, start_key_hook, start_power_watch
 from .ui import theme
 from .ui.main_window import MainWindow
 
@@ -260,6 +260,12 @@ def main(argv=None):
             log.error(str(e))
             QMessageBox.warning(None, APP_TITLE, "Tuş yakalama başlatılamadı. Efektler çalışır ama "
                                                  "tuşlara tepki vermez.\n\n" + str(e))
+
+        try:                                # uykuda klavye eski ışığına döner, uyanınca efekt geri gelir
+            start_power_watch(lambda: (log.info("uyku"), engine.suspend()),
+                              lambda: (log.info("uyanış"), engine.resume()))
+        except (RuntimeError, OSError, AttributeError) as e:
+            log.error("uyku bildirimi: %s", e)
 
     quitting = {"done": False}
 

@@ -25,6 +25,7 @@ STATUS = {
     "durduruldu": ("Durduruldu. Klavye kendi ışığında.", theme.MUTED),
     "demo": ("Deneme modu. Klavye bağlı değil.", theme.LEGEND),
     "duraklatildi": ("Duraklatıldı. Klavye şu an önizleme sürümünde.", theme.MUTED),
+    "uyku": ("Bilgisayar uykuda. Klavye kendi ışığında.", theme.MUTED),
 }
 class MainWindow(UpdateMixin, QMainWindow):
     quit_requested = Signal()

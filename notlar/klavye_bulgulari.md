@@ -38,7 +38,8 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - **Zamanlama:** iki rapor arasında en az ~12 ms bırak. 30 fps (33 ms) sorun değil; aynı karede birden çok paket
   (ör. 0x07 ardından 0x0D) gidiyorsa araya bekleme koy.
 - **Uyku:** canlı mod uykudan ve USB sıfırlamasından sağ çıkıyor, uyanınca son kare geri geliyor. Uygulama uykuya
-  geçerken ve kapanırken eski ayarı geri yüklemeli, açılışta/uyanışta tam kare göndermeli. (Henüz yapılmadı.)
+  geçerken ve kapanırken eski ayarı geri yüklemeli, açılışta/uyanışta tam kare göndermeli. (Uygulamada: uykuya
+  geçerken eski ışık geri yüklenir, uyanınca yeniden bağlanıp tam kare gönderilir; raporlar arası en az 12 ms.)
 - **Userpic (0x0C):** art arda yüklemeler kontrol uç noktasını kilitliyor, yeniden açmak düzeltmiyor. 0x8C eski veri
   döndürüyor: userpic yalnız yazılır, kullanıcının deseni yedeklenemez. Uygulama 0x0C/0x8C kullanmıyor.
 - **Doğrulanmamış opcode'lar** (sharkfin listesi: 0x02 fabrika sıfırlama, 0x05 profil, 0x06 seçenekler, 0x12 uyku,

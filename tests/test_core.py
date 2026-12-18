@@ -540,3 +540,30 @@ def test_renk2_and_ayri_experiments():
     time.sleep(1.2)
     assert fake.ledparam == [20, 4, 4, 0, 180, 180, 180]
     e.stop()
+
+
+def test_reports_spaced_by_min_gap():
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    kb.MIN_SEND_GAP = 0.05
+    assert kb.connect()
+    t0 = time.monotonic()
+    kb.show([3] * 16)
+    kb.show([4] * 16)
+    kb.show([5] * 16)
+    assert time.monotonic() - t0 >= 0.09                 # üç paket, aralarında en az iki bekleme
+    kb.release(final=True)
+
+
+def test_sleep_restores_and_resume_reconnects():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.5)
+    assert e.status == "bagli" and fake.ledparam[0] == 20
+    e.suspend()
+    assert e.status == "uyku" and fake.ledparam == [1, 3, 4, 7, 255, 0, 128]     # uykuya eski ışıkla gir
+    e.resume()
+    time.sleep(2.6)
+    assert e.status == "bagli" and fake.ledparam[0] == 20 and max(fake.frames[-1]) == 6   # tam kare yeniden
+    e.stop()

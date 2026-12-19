@@ -567,3 +567,24 @@ def test_sleep_restores_and_resume_reconnects():
     time.sleep(2.6)
     assert e.status == "bagli" and fake.ledparam[0] == 20 and max(fake.frames[-1]) == 6   # tam kare yeniden
     e.stop()
+
+
+def test_mode_lock_never_writes_invalid_mode():
+    for bad in ([0, 2, 4, 7, 0, 0, 0], [25, 2, 4, 7, 0, 0, 0], [66, 2, 4, 7, 0, 0, 0]):
+        assert not protocol.valid_mode(bad)
+    assert protocol.valid_mode([1, 0, 0, 0, 0, 0, 0]) and protocol.valid_mode([24, 0, 0, 0, 0, 0, 0])
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    assert kb.connect()
+    time.sleep(0.1)
+    kb.set_params([25, 2, 4, 7, 0, 0, 0])
+    time.sleep(0.1)
+    kb.set_params([25, 2, 4, 7, 0, 0, 0])
+    assert all(c[1] != 25 for c in fake.commands if c[0] == 0x07) and kb.params[0] == 20
+    kb.release(final=True)
+    # klavye eski mod 25 denemesinden karanlık kalmışsa çıkışta fabrika efektine dönülür
+    dark = protocol.FakeHid(ledparam=[25, 2, 4, 7, 0, 0, 0])
+    k2 = protocol.Keyboard(dark)
+    assert k2.connect()
+    k2.release(final=True)
+    assert dark.ledparam == protocol.FALLBACK_PARAMS

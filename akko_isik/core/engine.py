@@ -216,7 +216,7 @@ class Engine(threading.Thread):
         self.paused = False            # önizleme sürümü çalışırken klavyeyi ona bırak
         self.sleeping = False          # bilgisayar uykuya geçiyor/uykuda: klavyeyi eski ışığına bırak
         self._asleep = threading.Event()
-        self.experiment = None         # Deneysel: {"kind": "mod25" | "hizli", "t0": ...}
+        self.experiment = None         # Deneysel: {"kind": "hizli" | "kesisme" | "dalga" | "renk2" | "ayri", "t0": ...}
         self.experiment_text = ""
         self._halt = threading.Event()
         self.stopped = threading.Event()

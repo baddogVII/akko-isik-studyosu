@@ -20,6 +20,15 @@ OPT_DIK, OPT_AYRI, OPT_KESISME = 0, 1, 2
 FLAG_PALETTE, FLAG_CYCLE, FLAG_REDGREEN, FLAG_COLOR = 0, 1, 2, 4
 CYCLE = "cycle"            # set_color(CYCLE): klavyenin kendi dönen renk döngüsü (bayrak 1)
 FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
+MODE_MIN, MODE_MAX = 1, 24     # firmware yalnızca 1..24'ü çizer; 0x07 numarayı denetlemeden kalıcı belleğe yazar
+
+
+def valid_mode(p):
+    """Işık ayarının mod numarası klavyenin çizebildiği aralıkta mı (değilse klavye kalıcı olarak karanlık kalır)."""
+    try:
+        return MODE_MIN <= int(p[0]) <= MODE_MAX
+    except (TypeError, ValueError, IndexError):
+        return False
 
 
 def music_params(color=None, mode=MODE_MUSIC1, option=OPT_DIK):
@@ -158,7 +167,9 @@ class Keyboard:
                 return False
             if self.saved is None:
                 ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
-                self.saved = list(FALLBACK_PARAMS) if ours else list(cur)
+                # bizim müzik ayarımız (önceki oturum çökmüş) ya da geçersiz bir mod (ör. eski mod 25 denemesi):
+                # çıkışta fabrika efektine dön
+                self.saved = list(FALLBACK_PARAMS) if ours or not valid_mode(cur) else list(cur)
             if list(cur) == self.params:            # klavyede zaten istenen ayar var: belleğe yazma
                 self.sent = list(cur)
                 return True
@@ -176,6 +187,8 @@ class Keyboard:
         return self.params[0] in (MODE_MUSIC1, MODE_MUSIC2)
 
     def _write(self, p):
+        if not valid_mode(p):                          # kilit: 1..24 dışı mod asla klavyeye gitmez
+            return False
         ok = self._send(cmd(0x07, p, bit8=True))
         if ok:
             self.sent = list(p)
@@ -187,6 +200,8 @@ class Keyboard:
         """İstenen ışık ayarı. Klavyeye yalnızca farklıysa ve son yazmadan beri MIN_WRITE_GAP geçtiyse yazılır;
         motor her karede çağırdığı için bekleyen son değer süre dolunca gider."""
         p = [max(0, min(255, int(v))) for v in p]
+        if not valid_mode(p):                          # kilit: geçersiz modu yok say, önceki ayar kalsın
+            return True
         with self.lock:
             self.params = p
             if self.closed or self.dev is None:

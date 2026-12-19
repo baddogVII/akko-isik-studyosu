@@ -6,7 +6,7 @@ Numaralar Cloud Driver kayıtlarından çıkarıldı (Aralık 2026). Klavyeye SE
   - parlaklık: 0..4
   - seçenek: üst yarı alt mod, alt yarı 7 = Işıltı (klavyenin renkleri) / 8 = seçilen tek renk
 Listede olmayanlar: 13 Kullanıcı Profili, 20/22 müzik takibi (CustomRGB bunları kullanır),
-21 Işık Gölgesi (ekran rengi, 0x0E canlı renk akışı), 25 (Cloud Driver'da yok, Deneysel).
+21 Işık Gölgesi (ekran rengi, 0x0E canlı renk akışı). 25 ve üstü firmware'de yok (klavye karanlık kalır), gönderilmez.
 """
 from .protocol import parse_hex
 

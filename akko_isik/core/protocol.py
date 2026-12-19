@@ -23,6 +23,20 @@ FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti 
 MODE_MIN, MODE_MAX = 1, 24     # firmware yalnızca 1..24'ü çizer; 0x07 numarayı denetlemeden kalıcı belleğe yazar
 
 
+# Yan ışık (0x08 yaz / 0x88 oku; analiz, firmware ve Cloud Driver kodundan, klavyede denenmedi). 0x08 KALICI
+# belleğe yazar: yalnızca Deneysel testte, kullanıcı başlatınca ve eski ayar okunup saklandıktan sonra kullanılır.
+SLED_MODES = {0: "Kapalı", 1: "Her Zaman Açık", 2: "Nefes", 3: "Neon", 4: "Dalga", 5: "Sabit Akış"}
+SLED_FACTORY = [4, 3, 4, 0x07, 255, 255, 255]
+
+
+def valid_sled(p):
+    """Yan ışık ayarı geçerli mi: mod 0..5, hız 0..4, parlaklık 0..4, 7 bayt."""
+    try:
+        return len(p) == 7 and int(p[0]) in SLED_MODES and 0 <= int(p[1]) <= 4 and 0 <= int(p[2]) <= 4
+    except (TypeError, ValueError):
+        return False
+
+
 def valid_mode(p):
     """Işık ayarının mod numarası klavyenin çizebildiği aralıkta mı (değilse klavye kalıcı olarak karanlık kalır)."""
     try:
@@ -136,9 +150,9 @@ class Keyboard:
             self._drop()
         return ok
 
-    def _read_ledparam(self, tries=5, wait=0.3):
+    def _read_ledparam(self, tries=5, wait=0.3, op=0x87):
         for _ in range(tries):
-            if not self._send(cmd(0x87)):
+            if not self._send(cmd(op)):
                 return None
             time.sleep(0.02)
             try:
@@ -146,7 +160,7 @@ class Keyboard:
             except (OSError, ValueError):
                 return None
             r = r[1:] if len(r) == 65 else r
-            if r and r[0] == 0x87:
+            if r and r[0] == op:
                 return list(r[1:8])
             time.sleep(wait)
         return None
@@ -245,6 +259,30 @@ class Keyboard:
                 return False
             return self._send(viz_frame(cols))
 
+    def read_sled(self):
+        """Yan ışık ayarı (0x88): [mod, hız, parlaklık, seçenek, R, G, B] ya da None. Belleğe yazmaz."""
+        with self.lock:
+            if self.closed or self.dev is None:
+                return None
+            return self._read_ledparam(tries=3, wait=0.05, op=0x88)
+
+    def write_sled(self, p):
+        """Yan ışık ayarı (0x08). KALICI belleğe yazar. Geçersiz ayar asla gönderilmez."""
+        p = [max(0, min(255, int(v))) for v in p]
+        if not valid_sled(p):
+            return False
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            left = self.MIN_WRITE_GAP - (time.monotonic() - self._last_write)
+            if left > 0:
+                time.sleep(left)
+            ok = self._send(cmd(0x08, p, bit8=True))
+            if ok:
+                self.writes += 1
+                self._last_write = time.monotonic()
+            return ok
+
     def release(self, final=False):
         with self.lock:
             if self.closed:
@@ -274,6 +312,8 @@ class FakeHid:
 
     def __init__(self, ledparam=(1, 3, 4, 0x07, 255, 0, 128)):
         self.ledparam = list(ledparam)
+        self.sledparam = list(SLED_FACTORY)
+        self.query = 0x87
         self.frames, self.commands, self.live, self.bands = [], [], [], []
         self.plugged = True
         fake = self
@@ -289,6 +329,10 @@ class FakeHid:
                 fake.commands.append(b[:9])
                 if b[0] == 0x07:
                     fake.ledparam = b[1:8]
+                elif b[0] == 0x08:
+                    fake.sledparam = b[1:8]
+                elif b[0] in (0x87, 0x88):
+                    fake.query = b[0]
                 elif b[0] == 0x0D:
                     fake.frames.append(b[9:25])
                     fake.bands.append(b[8:20])
@@ -297,6 +341,8 @@ class FakeHid:
                 return len(data)
 
             def get_feature_report(self, rid, n):
+                if fake.query == 0x88:
+                    return [0, 0x88] + fake.sledparam + [0] * 56
                 return [0, 0x87] + fake.ledparam + [0] * 56
 
             def close(self):

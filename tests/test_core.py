@@ -588,3 +588,37 @@ def test_mode_lock_never_writes_invalid_mode():
     assert k2.connect()
     k2.release(final=True)
     assert dark.ledparam == protocol.FALLBACK_PARAMS
+
+
+def test_side_light_experiment_restores_old_setting():
+    assert not protocol.valid_sled([6, 0, 0, 7, 0, 0, 0]) and not protocol.valid_sled([1, 5, 0, 7, 0, 0, 0])
+    fake = protocol.FakeHid()
+    fake.sledparam = [2, 1, 3, 0x08, 10, 20, 30]           # kullanıcının ayarı: Nefes, tek renk
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.4)
+    main = list(fake.ledparam)
+    e.start_experiment("yan")
+    time.sleep(0.6)
+    assert fake.sledparam == [1, 2, 4, 0x08, 0, 0, 255] and "Nefes" in e.experiment_text
+    assert fake.ledparam == main                              # ana ışık değişmedi
+    e.experiment["t_show"] -= 20                              # süreyi atla
+    time.sleep(0.4)
+    assert fake.sledparam == [2, 1, 3, 0x08, 10, 20, 30] and e.experiment is None
+    assert sum(1 for c in fake.commands if c[0] == 0x08) == 2                     # toplam 2 yazma
+    # erken durdurma da geri yükler
+    e.start_experiment("yan")
+    time.sleep(0.6)
+    e.stop_experiment()
+    time.sleep(0.4)
+    assert fake.sledparam == [2, 1, 3, 0x08, 10, 20, 30]
+    e.stop()
+
+
+def test_side_light_never_writes_invalid():
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    assert kb.connect()
+    assert not kb.write_sled([9, 0, 0, 7, 0, 0, 0])
+    assert all(c[0] != 0x08 for c in fake.commands)
+    kb.release(final=True)

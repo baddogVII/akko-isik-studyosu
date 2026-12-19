@@ -71,3 +71,5 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   Fn+sol Alt renk. Ana ışık Fn+yukarı/aşağı parlaklık, Fn+=/- hız; efekt grupları Home 1,5,8,7,18 · PgUp 6,3,4,24,11 ·
   PgDn 16,19,9,14,12 · End 2,23,10,17,15. Fn+F9..F12 tuş profili 1–4.
 - **0x12 (uyku süreleri):** sıfır denetimi yok, 0 hemen uyku olabilir. Uygulama göndermez.
+- Uygulamada: Ayarlar > Deneysel > Yan ışık testi (eski ayar 0x88 ile okunur, 10 sn mavi Her Zaman Açık, eski ayar geri
+  yazılır; erken durdurma, uyku ve kapanışta da geri yazılır; toplam 2 yazma). Sonuç bekleniyor.

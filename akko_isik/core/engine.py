@@ -10,7 +10,7 @@ from . import settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
 from .akko_sim import AkkoSim
 from .effects import EFFECTS, MAXLV
-from .protocol import COLS, CYCLE, Keyboard, music_params, parse_hex
+from .protocol import COLS, CYCLE, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
 from .winsys import get_autostart, idle_seconds, set_autostart
 
 log = logging.getLogger("akko")
@@ -131,6 +131,18 @@ def ayri_bands(t):
     return None
 
 
+# Deneysel: yan ışık (0x08). Eski ayar okunur ve saklanır, mavi "Her Zaman Açık" bir kez yazılır, süre bitince ya da
+# test durdurulunca eski ayar geri yazılır (belleğe toplam 2 yazma).
+SLED_TEST = [1, 2, 4, 0x08, 0, 0, 255]
+SLED_SHOW = 10.0
+
+
+def sled_text(p):
+    """Yan ışık ayarının okunur hali."""
+    color = "Işıltı" if p[3] & 0x0F == 0x07 else "#%02x%02x%02x" % tuple(p[4:7])
+    return "%s, hız %d, parlaklık %d, renk %s" % (SLED_MODES.get(p[0], "bilinmeyen %d" % p[0]), p[1], p[2], color)
+
+
 def kesisme_keys(level):
     """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
     return max(0, int(level) - 1)
@@ -218,6 +230,7 @@ class Engine(threading.Thread):
         self._asleep = threading.Event()
         self.experiment = None         # Deneysel: {"kind": "hizli" | "kesisme" | "dalga" | "renk2" | "ayri", "t0": ...}
         self.experiment_text = ""
+        self.sled_restore = None       # yan ışık testinde geri yazılacak eski ayar
         self._halt = threading.Event()
         self.stopped = threading.Event()
 
@@ -258,6 +271,37 @@ class Engine(threading.Thread):
             return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb
         hex_ = lane.override() or stored
         return cols, hex_, None, music_params(color_mode(hex_)), None
+
+    def _sled_restore_now(self):
+        if self.sled_restore is not None and self.kb is not None:
+            self.kb.write_sled(self.sled_restore)
+            self.sled_restore = None
+
+    def _side_step(self, now):
+        """Yan ışık testinin adımları (yalnızca klavye bağlıyken, motor iş parçacığında)."""
+        exp = self.experiment
+        if exp is None or exp["kind"] != "yan":
+            self._sled_restore_now()                  # test erken durduruldu: eski ayarı geri yaz
+            return
+        if exp.get("phase") is None:
+            old = self.kb.read_sled()
+            if old is None:
+                self.stop_experiment("Yan ışık ayarı okunamadı; klavyeye hiçbir şey yazılmadı.")
+                return
+            exp["old"] = old
+            self.sled_restore = list(old) if valid_sled(old) else list(SLED_FACTORY)
+            if not self.kb.write_sled(SLED_TEST):
+                self.sled_restore = None
+                self.stop_experiment("Yan ışık ayarı yazılamadı. Okunan ayar: %s." % sled_text(old))
+                return
+            exp["phase"], exp["t_show"] = "show", time.monotonic()
+            self.experiment_text = ("1/2: yan ışık MAVİ ve sürekli yanıyor olmalı (yaklaşık 10 sn). Okunan eski ayar: %s."
+                                    % sled_text(old))
+        elif exp["phase"] == "show" and now - exp["t_show"] >= SLED_SHOW:
+            self.experiment_text = "2/2: eski yan ışık ayarı geri yükleniyor..."
+            self._sled_restore_now()
+            self.stop_experiment("Yan ışık testi bitti, eski ayar geri yüklendi (%s). Yan ışık eski haline döndü mü?"
+                                 % sled_text(exp["old"]))
 
     def start_experiment(self, kind="hizli"):
         self.experiment = {"kind": kind, "t0": time.monotonic()}
@@ -303,6 +347,8 @@ class Engine(threading.Thread):
                 self.active_effect = key
                 live, pixels, bands = None, None, None
                 exp = self.experiment
+                if exp is not None and exp["kind"] == "yan":    # yan ışık testi ana ışığa dokunmaz
+                    exp = None
                 if exp is not None and exp["kind"] == "dalga":
                     t = now - exp["t0"]
                     step = next((st for st in DALGA_STEPS if t < st[0]), None)
@@ -348,7 +394,7 @@ class Engine(threading.Thread):
                         live, want = rgb, LIVE_PARAMS
                         self.experiment_text = next(txt for end, txt in FAST_STEPS if t < end)
                         cols, kb_hex = [MAXLV] * COLS, _hex(rgb)
-                if self.experiment is None:
+                if exp is None or self.experiment is None:
                     cols, kb_hex, pixels, want, live = self._compute(self.kb_lane, self.kb_akko, s, key, dt, events,
                                                                      now)
                 if self.kb is not None:
@@ -369,6 +415,7 @@ class Engine(threading.Thread):
                     self.status = "demo"
                 elif self.paused or self.sleeping or not s["enabled"]:
                     if connected:
+                        self._sled_restore_now()
                         self.kb.release()
                         connected = False
                     if self.sleeping:
@@ -394,6 +441,7 @@ class Engine(threading.Thread):
                             ok = self.kb.heartbeat(now)
                         if ok:
                             self.status = "bagli"
+                            self._side_step(time.monotonic())
                         else:
                             connected = False
                             self.status = "araniyor"
@@ -409,6 +457,7 @@ class Engine(threading.Thread):
             log.exception("motor hatası")
         finally:
             if self.kb is not None:
+                self._sled_restore_now()
                 self.kb.release(final=True)
             self.stopped.set()
 

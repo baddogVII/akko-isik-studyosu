@@ -476,6 +476,15 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_ayri.clicked.connect(lambda: self.c.start_experiment("ayri"))
         dl.addWidget(self.btn_ayri, 0, Qt.AlignLeft)
         dl.addSpacing(12)
+        dl.addWidget(_h2("Yan ışık"))
+        dl.addWidget(_small("Klavyenin yan ışığını uygulamadan değiştirmeyi dener (henüz hiç denenmedi). Önce yan ışığın "
+                            "şu anki ayarı okunup saklanır; sonra yan ışık yaklaşık 10 saniye mavi ve sürekli yanar; en "
+                            "sonunda eski ayar geri yüklenir. Testi erken durdursan da eski ayar geri yüklenir. Klavyenin "
+                            "belleğine toplam 2 kez yazar. Ana ışık bu sırada değişmez."))
+        self.btn_yan = QPushButton("Yan ışık testini başlat")
+        self.btn_yan.clicked.connect(lambda: self.c.start_experiment("yan"))
+        dl.addWidget(self.btn_yan, 0, Qt.AlignLeft)
+        dl.addSpacing(12)
         self.exp_text = _small("Şu an çalışan bir test yok.")
         dl.addWidget(self.exp_text)
         self.btn_exp_stop = QPushButton("Testi durdur")
@@ -596,6 +605,7 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_dalga.setEnabled(exp is None)
         self.btn_renk2.setEnabled(exp is None)
         self.btn_ayri.setEnabled(exp is None)
+        self.btn_yan.setEnabled(exp is None)
         own = self._own_mode_text()
         if own != self.own_mode.text():
             self.own_mode.setText(own)

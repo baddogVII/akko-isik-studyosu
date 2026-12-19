@@ -7,8 +7,9 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
 1. Bir ekleme ya da değişiklik yapmadan önce kullanıcıya sor: **önizleme oluşturulsun mu, yoksa doğrudan yayına mı hazırlansın?** Önizlemeyi kendiliğinden oluşturma.
 2. Önizleme istenirse: `onizleme/<konu>` dalında çalış. Önizleme GitHub sürümlerinde **yayınlanmaz**.
    CI exe'yi `ci-ekran` dalına `AkkoIsikStudyosu-Onizleme.exe` olarak koyar; oradan al ve kullanıcıya
-   ekran görüntüsüyle birlikte doğrudan bu sohbetten gönder (SendUserFile). Exe doğrudan indirilemiyor,
-   bu yüzden `AkkoIsikStudyosu-Onizleme.zip` olarak sıkıştırıp gönder. Bağlantı paylaşma.
+   doğrudan bu sohbetten gönder (SendUserFile). Exe doğrudan indirilemiyor, bu yüzden
+   `AkkoIsikStudyosu-Onizleme.zip` olarak sıkıştırıp gönder. Bağlantı paylaşma.
+   **Kullanıcıya ekran görüntüsü gönderme** (istemiyor). CI ekran görüntülerini yalnızca kendi kontrolün için incele.
    Önizlemenin adı bir sonraki sürüm + `previewbeta` (örneğin `0.0.4previewbeta`): `akko_isik/__init__.py`
    içindeki `PREVIEW_VERSION`. Kullanıcı şimdilik bütün güncellemeleri önce önizleme olarak istiyor.
 3. Önizleme istenmezse: `gelistirme/<konu>` dalında çalış. CI derler ve test eder, hiçbir şey yayınlamaz.

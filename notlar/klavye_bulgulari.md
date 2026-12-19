@@ -73,3 +73,16 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - **0x12 (uyku süreleri):** sıfır denetimi yok, 0 hemen uyku olabilir. Uygulama göndermez.
 - Uygulamada: Ayarlar > Deneysel > Yan ışık testi (eski ayar 0x88 ile okunur, 10 sn mavi Her Zaman Açık, eski ayar geri
   yazılır; erken durdurma, uyku ve kapanışta da geri yazılır; toplam 2 yazma). Sonuç bekleniyor.
+
+## Analiz oturumundan, 19 Aralık 2026 (LED_STREAM v5rc adayı ve kablosuz; yalnızca dosya ve emülasyon)
+- **v5rc** tuş tuş canlı RGB yaması (0x0F), v4'ün yerini alan aday. Klavyeye YÜKLENMEDİ, yükleme önerilmiyor; gerçek
+  çipte doğrulanmış kurtarma yolu yok. Stok firmware (V102) 0x0F'i yok sayar: uygulamada 0x0F yok ve varsayılan olmayacak.
+  Çalışan yollar yine 0x0D (çubuk), 0x0E (tek renk), 0x07 (mod).
+- Paket (yalnızca ileride v5rc yüklenirse): `0F bas adet canli 00 00 00 ck7` + adet×RGB; hücre = satır*21 + sütun
+  (satır 0..5, sütun 0..16), adet ≤ 18, canli bit0 1 AÇ / 0 KAPAT, tam kare 7 paket. Kurallar: AÇ'tan sonra ilk kareyi
+  iki kez gönder; uyanınca kareyi yeniden gönder; çıkarken KAPAT; klavye beklenmedik yeniden başlarsa 0x0F'i kendiliğinden
+  yeniden gönderme; canlı modda yan ışık ve tuş tepkisi efektleri durur; sütun 16 sütun 15'in rengini gösterir.
+- **Kablosuz (2.4G, Bluetooth):** komutlar USB ile aynı işleyiciye gidiyor; 0x07 ve 0x0E emülasyonda çalıştı. 0x0D
+  kablosuzda farklı biçim: `0D` + 11 bayt, bayt başına iki seviye. Bu biçim kabloyla gönderilmez (kablolu yol kırpmaz).
+  Alıcının USB kimliği ve aktarımı bilinmiyor: uygulama yalnızca kabloyu destekler (zaten yalnızca 3151:4015 arar).
+- **Asla gönderilmez:** 7F, AC, 2C, 30 ve Bluetooth alt komutu `AA A5 5A A5 5A` (flash siler). Uygulamada hiçbiri yok.

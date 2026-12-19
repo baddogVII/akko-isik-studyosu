@@ -72,7 +72,9 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   PgDn 16,19,9,14,12 · End 2,23,10,17,15. Fn+F9..F12 tuş profili 1–4.
 - **0x12 (uyku süreleri):** sıfır denetimi yok, 0 hemen uyku olabilir. Uygulama göndermez.
 - Uygulamada: Ayarlar > Deneysel > Yan ışık testi (eski ayar 0x88 ile okunur, 10 sn mavi Her Zaman Açık, eski ayar geri
-  yazılır; erken durdurma, uyku ve kapanışta da geri yazılır; toplam 2 yazma). Sonuç bekleniyor.
+  yazılır; erken durdurma, uyku ve kapanışta da geri yazılır; toplam 2 yazma).
+- **Gerçek klavyede doğrulandı (0.0.6previewbeta):** 0x88 okuma çalıştı; `08 01 02 04 08 00 00 FF` ile yan ışık maviye
+  döndü ve sürekli yandı; eski ayarı geri yazmak yan ışığı eski haline getirdi. Hız yönü ve diğer modlar henüz denenmedi.
 
 ## Analiz oturumundan, 19 Aralık 2026 (LED_STREAM v5rc adayı ve kablosuz; yalnızca dosya ve emülasyon)
 - **v5rc** tuş tuş canlı RGB yaması (0x0F), v4'ün yerini alan aday. Klavyeye YÜKLENMEDİ, yükleme önerilmiyor; gerçek

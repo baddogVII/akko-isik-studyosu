@@ -647,3 +647,20 @@ def test_side_light_settings_read_and_single_write(tmp_path):
     assert sum(1 for cmd in fake.commands if cmd[0] == 0x08) == n
     e.stop()
     assert fake.sledparam == [2, 1, 4, 0x08, 255, 0, 0]               # kapanınca da kalır (kalıcı ayar)
+
+
+def test_cicek_sub_mode_experiment():
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.3)
+    e.start_experiment("cicek")
+    time.sleep(0.3)
+    assert fake.ledparam[:4] == [12, 2, 4, 0x07] and "alt mod 0" in e.experiment_text
+    e.experiment["t0"] -= 9                     # 2. adıma atla
+    time.sleep(1.2)
+    assert fake.ledparam[:4] == [12, 2, 4, 0x17] and "alt mod 1" in e.experiment_text
+    e.experiment["t0"] -= 10                    # bitir
+    time.sleep(1.2)
+    assert e.experiment is None and fake.ledparam[0] == 20
+    e.stop()

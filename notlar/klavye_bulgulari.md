@@ -92,3 +92,7 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   Bağlanınca 0x88 ile okunur; seçimler 0,5 sn beklenip birleştirilir, en fazla saniyede bir 0x08 yazılır; aynı ayar
   yeniden yazılmaz. Kalıcıdır, uygulama kapanınca geri alınmaz. Hızın yönü ana ışıktaki gibi ters varsayıldı
   (ekranda 4 = klavyeye 0); doğrulanmadı.
+
+## Güne Açan Çiçekler gizli alt modları (deneme eklendi)
+- Mod 12 (Cloud Driver'da LineWave) için Cloud Driver kodu alt mod 0 = sağ, 1 = sol tanımlıyor; bu klavyenin listesinde seçenek yok.
+- Uygulamaya Deneysel test eklendi: `07 0C 02 04 07/17 00 00 00`, 8'er saniye. Klavyede sonucu henüz gözlenmedi.

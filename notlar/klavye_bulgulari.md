@@ -47,3 +47,15 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - **Donanım:** çip Yichip YC3121. Fn+E/R/T Bluetooth 1–3, Fn+Y 2.4G, Fn+U kablolu; hiçbiri kurtarma modu değil.
   keeberry (WB32 çipli 5075B için) bu klavyeye uymaz, önerilmez. Tuş tuş canlı RGB için yol yok; yamalı firmware
   yüklenmeyecek.
+
+## Analiz oturumundan, 19 Aralık 2026 (ikinci özet: 0x12, mod 25, komut dağıtıcısı; firmware koduyla)
+- **0x12 uyku sürelerini ayarlar**, animasyon komutu değil: bayt 8..15 dört adet 16 bitlik uyku değeri olarak ayarlara
+  yazılır, 0x92 geri okur. Asla kullanılmaz. Eski "39 karelik animasyon yükleme" denemesi uyku ayarlarını bozmuş
+  olabilir; klavyenin uyku davranışı tuhafsa Cloud Driver'da uyku süresini yeniden seçmek düzeltir.
+- **Mod 25 firmware'de yok:** çizim yalnızca mod 1..24'ü tanır; 0 ve 25+ hiçbir şey çizmez. 0x07 mod numarasını
+  denetlemeden kalıcı belleğe yazar, yani 25+ gönderilirse klavye karanlık kalır ve bu kalıcı olur. Uygulama 25'i
+  göstermez ve göndermez.
+- **Kablolu komut dağıtıcısının işlediği komutlar:** 0x02, 0x04–0x0E, 0x10–0x17, 0x7E, 0x7F, 0x80, 0x82–0x92
+  (0x8D, 0x8E hariç), 0x97. Diğerleri (0x0F, 0x18–0x7D, 0x98–0xFF) yok sayılır. Yasak liste aynı: 0x7F, 0xAC, 0x2C, 0x30.
+- Uygulamanın kullandığı komutlar: 0x07, 0x87, 0x0D, 0x0E. 0x12 ya da mod 25 kodda yok (yalnızca eski bir yorumda geçiyor).
+- sharkfin bu klavyeyi (1165) tanımıyor; tanıma sırasında gönderdiği 0x89/0x8A/0x91/0x92/0x97 yalnızca okuma. Kullanılmayacak.

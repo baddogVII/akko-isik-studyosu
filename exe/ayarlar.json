@@ -1,0 +1,19 @@
+{
+ "schema": 3,
+ "effect": "gokkusagi",
+ "enabled": false,
+ "idle_on": false,
+ "idle_min": 5,
+ "idle_effect": "ates",
+ "sim_on": false,
+ "auto_update": true,
+ "per": {},
+ "colors": {
+  "renk_dongusu": "dongu",
+  "nefes": "#18d6e0",
+  "ates": "#ff4a1c",
+  "okyanus": "#2f7bff",
+  "matrix": "#00ff41"
+ },
+ "akko": {}
+}

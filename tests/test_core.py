@@ -656,10 +656,10 @@ def test_cicek_sub_mode_experiment():
     time.sleep(0.3)
     e.start_experiment("cicek")
     time.sleep(0.3)
-    assert fake.ledparam[:4] == [12, 2, 4, 0x07] and "alt mod 0" in e.experiment_text
+    assert fake.ledparam == [12, 2, 4, 0x08, 255, 0, 0] and "alt mod 0" in e.experiment_text
     e.experiment["t0"] -= 9                     # 2. adıma atla
     time.sleep(1.2)
-    assert fake.ledparam[:4] == [12, 2, 4, 0x17] and "alt mod 1" in e.experiment_text
+    assert fake.ledparam == [12, 2, 4, 0x18, 255, 0, 0] and "alt mod 1" in e.experiment_text
     e.experiment["t0"] -= 10                    # bitir
     time.sleep(1.2)
     assert e.experiment is None and fake.ledparam[0] == 20

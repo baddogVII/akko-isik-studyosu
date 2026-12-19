@@ -465,8 +465,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         dl.addSpacing(12)
         dl.addWidget(_h2("Güne Açan Çiçekler'in gizli yönleri"))
         dl.addWidget(_small("Cloud Driver'ın kodunda bu animasyon için iki yön (sağ ve sol) tanımlı, ama bu klavyede "
-                            "seçenek olarak gösterilmiyor. Test iki alt modu sırayla 8'er saniye açar. Her adımda ışığın "
-                            "nasıl hareket ettiğini not et. Klavyenin belleğine 2 kez yazar; test bitince eski efekt "
+                            "seçenek olarak gösterilmiyor. Test iki alt modu kırmızı renkle sırayla 8'er saniye açar "
+                            "(Işıltı açıkken yön seçilemiyor). Her adımda ışığın hangi yöne kaydığını not et. Klavyenin belleğine 2 kez yazar; test bitince eski efekt "
                             "geri gelir. Test yaklaşık 16 saniye sürer."))
         self.btn_cicek = QPushButton("Güne Açan Çiçekler testini başlat")
         self.btn_cicek.clicked.connect(lambda: self.c.start_experiment("cicek"))

@@ -144,9 +144,10 @@ def sled_text(p):
 
 
 # Deneysel: Güne Açan Çiçekler'in (mod 12, Cloud Driver'da LineWave) gizli alt modları. Cloud Driver kodunda
-# right 0 / left 1 tanımlı ama bu klavyenin listesinde seçenek gösterilmiyor. 8'er saniye, Işıltı.
-CICEK_STEPS = [(8.0, 0, "1/2: Güne Açan Çiçekler, alt mod 0 (Cloud Driver kodunda \"sağ\"). Işık hangi yöne açılıyor/akıyor?"),
-               (16.0, 1, "2/2: Güne Açan Çiçekler, alt mod 1 (Cloud Driver kodunda \"sol\"). 1. adımdan farkı ne?")]
+# right 0 / left 1 tanımlı ama bu klavyenin listesinde seçenek gösterilmiyor. 8'er saniye, tek renk
+# (kırmızı): Işıltı açıkken yön seçilemiyordu (kullanıcı gözlemi).
+CICEK_STEPS = [(8.0, 0, "1/2: Güne Açan Çiçekler, alt mod 0 (Cloud Driver kodunda \"sağ\"). Bilinen hâl: soldan sağa. Kırmızı ışık hangi yöne kayıyor?"),
+               (16.0, 1, "2/2: Güne Açan Çiçekler, alt mod 1 (Cloud Driver kodunda \"sol\"). Sağdan sola kayıyor mu?")]
 
 
 def kesisme_keys(level):
@@ -390,7 +391,7 @@ class Engine(threading.Thread):
                     if step is None:
                         self.stop_experiment("Güne Açan Çiçekler testi bitti. İki adım arasında fark var mıydı?")
                     else:
-                        want = [12, 2, 4, (step[1] << 4) | 0x07, 0, 0, 0]
+                        want = [12, 2, 4, (step[1] << 4) | 0x08, 255, 0, 0]
                         self.experiment_text = step[2]
                         cols, kb_hex = [MAXLV] * COLS, None
                 elif exp is not None and exp["kind"] == "kesisme":

@@ -95,4 +95,6 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 
 ## Güne Açan Çiçekler gizli alt modları (deneme eklendi)
 - Mod 12 (Cloud Driver'da LineWave) için Cloud Driver kodu alt mod 0 = sağ, 1 = sol tanımlıyor; bu klavyenin listesinde seçenek yok.
-- Uygulamaya Deneysel test eklendi: `07 0C 02 04 07/17 00 00 00`, 8'er saniye. Klavyede sonucu henüz gözlenmedi.
+- İlk deneme Işıltı ile yapıldı (`07 0C 02 04 07/17 00 00 00`): yön farkı seçilemedi, çünkü Işıltıda tuşlar ayrı ayrı yanıp sönüyor.
+- Kullanıcı gözlemi: tek renkte bilinen hâl soldan sağa kayıyor (büyük ihtimalle alt mod 0 = "right", sağa doğru).
+- Test tek renge (kırmızı) çevrildi: `07 0C 02 04 08/18 FF 00 00`. Beklenti: alt mod 1 sağdan sola. Sonuç henüz yok.

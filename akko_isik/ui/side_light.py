@@ -28,6 +28,10 @@ class SideLightPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.state = _small("")
         lay.addWidget(self.state)
+        self.body = QWidget()                   # denetimler: yalnızca klavyedeki ayar okununca görünür
+        bl = QVBoxLayout(self.body)
+        bl.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.body)
 
         row = QHBoxLayout()
         row.addWidget(QLabel("Mod"))
@@ -40,7 +44,7 @@ class SideLightPanel(QWidget):
         self.sub.currentIndexChanged.connect(lambda _i: self._changed())
         row.addWidget(self.sub)
         row.addStretch(1)
-        lay.addLayout(row)
+        bl.addLayout(row)
 
         self.color_row = QWidget()
         cr = QHBoxLayout(self.color_row)
@@ -58,7 +62,7 @@ class SideLightPanel(QWidget):
         cr.addWidget(self.btn_isilti)
         cr.addWidget(self.btn_color)
         cr.addStretch(1)
-        lay.addWidget(self.color_row)
+        bl.addWidget(self.color_row)
 
         self.sliders = {}
         for key, title in (("speed", "Hız"), ("bright", "Parlaklık")):
@@ -67,22 +71,22 @@ class SideLightPanel(QWidget):
             head.addStretch(1)
             out = QLabel("")
             head.addWidget(out)
-            lay.addLayout(head)
+            bl.addLayout(head)
             sld = QSlider(Qt.Horizontal)
             sld.setRange(0, 4)
             sld.setPageStep(1)
             sld.valueChanged.connect(lambda v, o=out: (o.setText("%d / 4" % v), self._changed()))
-            lay.addWidget(sld)
+            bl.addWidget(sld)
             self.sliders[key] = (sld, out)
 
         self.btn_factory = QPushButton("Yan ışığı fabrika ayarına döndür")
         self.btn_factory.clicked.connect(lambda: self._set(list(SLED_FACTORY)))
-        lay.addWidget(self.btn_factory, 0, Qt.AlignLeft)
+        bl.addWidget(self.btn_factory, 0, Qt.AlignLeft)
         lay.addWidget(_small("Bu ayar klavyenin belleğine yazılır ve uygulama kapanınca da kalır. Klavyeden de "
                              "değiştirilebilir: Fn+sol Ctrl mod, Fn+Z parlaklık, Fn+X hız, Fn+sol Alt renk. "
                              "Uygulama yan ışığı klavyeye bağlanınca okur.", "muted"))
-        self._controls = [self.mode, self.sub, self.color_row, self.btn_factory] + [s for s, _ in self.sliders.values()]
         self._apply(None)
+        self.body.setVisible(False)
 
     # ------------------------------------------------------------------ ayar <-> denetimler
     def _value(self):
@@ -178,9 +182,8 @@ class SideLightPanel(QWidget):
         if self.state.text() != text:
             self.state.setText(text)
         ready = connected and known is not None
-        for w in self._controls:
-            if w.isEnabled() != ready:
-                w.setEnabled(ready)
+        if self.body.isVisibleTo(self) != ready:
+            self.body.setVisible(ready)
         busy = self._send.isActive() or e.sled_want is not None or any(s.isSliderDown() for s, _ in self.sliders.values())
         if known is not None and known != self._shown and not busy:
             self._shown = list(known)

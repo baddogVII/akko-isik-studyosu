@@ -155,6 +155,7 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.stop_experiment()),
               (10, lambda: win.settings_tabs.setCurrentIndex(0)), (10, lambda: win.tabs.setCurrentIndex(0)),
               (10, lambda: win.tabs.setCurrentIndex(1)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
+              (10, lambda: win.side_light.grab().save(os.path.join(out, "06f_yan_isik.png"))),
               (10, lambda: win.tabs.setCurrentIndex(0)),
               (10, lambda: ctrl.reset_all()), (800, lambda: shot("07_tumu_varsayilan.png")),
               (10, lambda: ctrl.update({"enabled": False})),

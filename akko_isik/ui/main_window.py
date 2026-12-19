@@ -13,6 +13,7 @@ from ..core.effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_COLORS, EFFECT_NAM
 from ..core.settings import CYCLE
 from . import theme
 from .keyboard_view import KeyboardView
+from .side_light import SideLightPanel
 from .updates import UpdateMixin
 from .widgets import (EffectCard, ElidedLabel, RainbowButton, ToggleSwitch, _color_dot, _h2,
                       _small)
@@ -422,6 +423,10 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_reset_all.clicked.connect(self.confirm_reset_all)
         gl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
         gl.addSpacing(10)
+        gl.addWidget(_h2("Yan ışık"))
+        self.side_light = SideLightPanel(self.c)
+        gl.addWidget(self.side_light)
+        gl.addSpacing(10)
         gl.addWidget(_h2("Klavyenin kendi ışık ayarı"))
         self.own_mode = _small("")
         gl.addWidget(self.own_mode)
@@ -596,6 +601,7 @@ class MainWindow(UpdateMixin, QMainWindow):
             self._seen_version = self.c.version
             self.refresh()
         self._render_update()
+        self.side_light.sync()
         exp = self.c.engine.experiment
         if self.exp_text.text() != (self.c.engine.experiment_text or "Şu an çalışan bir test yok."):
             self.exp_text.setText(self.c.engine.experiment_text or "Şu an çalışan bir test yok.")

@@ -622,3 +622,28 @@ def test_side_light_never_writes_invalid():
     assert not kb.write_sled([9, 0, 0, 7, 0, 0, 0])
     assert all(c[0] != 0x08 for c in fake.commands)
     kb.release(final=True)
+
+
+def test_side_light_settings_read_and_single_write(tmp_path):
+    fake = protocol.FakeHid()
+    fake.sledparam = [4, 3, 4, 0x07, 255, 255, 255]
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    c = Controller(e, str(tmp_path / "a.json"))
+    e.start()
+    time.sleep(0.5)
+    assert e.sled == [4, 3, 4, 0x07, 255, 255, 255]                  # bağlanınca okundu, yazma yok
+    assert all(cmd[0] != 0x08 for cmd in fake.commands)
+    e.kb.MIN_WRITE_GAP = 0.3
+    for b in range(5):                                                # kullanıcı hızlıca birkaç kez değiştiriyor
+        c.set_sled([2, 1, b, 0x08, 255, 0, 0])
+        time.sleep(0.02)
+    c.set_sled([9, 0, 0, 7, 0, 0, 0])                                  # geçersiz: yok sayılır
+    time.sleep(0.6)
+    assert fake.sledparam == [2, 1, 4, 0x08, 255, 0, 0] and e.sled == fake.sledparam
+    n = sum(1 for cmd in fake.commands if cmd[0] == 0x08)
+    assert n <= 2                                                      # ara değerler birleşir; en fazla aralıkta bir
+    c.set_sled([2, 1, 4, 0x08, 255, 0, 0])                             # aynı ayar: yazma yok
+    time.sleep(0.3)
+    assert sum(1 for cmd in fake.commands if cmd[0] == 0x08) == n
+    e.stop()
+    assert fake.sledparam == [2, 1, 4, 0x08, 255, 0, 0]               # kapanınca da kalır (kalıcı ayar)

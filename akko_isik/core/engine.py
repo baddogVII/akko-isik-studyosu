@@ -231,6 +231,9 @@ class Engine(threading.Thread):
         self.experiment = None         # Deneysel: {"kind": "hizli" | "kesisme" | "dalga" | "renk2" | "ayri", "t0": ...}
         self.experiment_text = ""
         self.sled_restore = None       # yan ışık testinde geri yazılacak eski ayar
+        self.sled = None               # klavyedeki yan ışık ayarı (bağlanınca okunur); kalıcı, uygulama geri almaz
+        self.sled_want = None          # kullanıcının seçtiği, henüz yazılmamış yan ışık ayarı
+        self._sled_read = True
         self._halt = threading.Event()
         self.stopped = threading.Event()
 
@@ -281,7 +284,10 @@ class Engine(threading.Thread):
         """Yan ışık testinin adımları (yalnızca klavye bağlıyken, motor iş parçacığında)."""
         exp = self.experiment
         if exp is None or exp["kind"] != "yan":
-            self._sled_restore_now()                  # test erken durduruldu: eski ayarı geri yaz
+            if self.sled_restore is not None:
+                self._sled_restore_now()              # test erken durduruldu: eski ayarı geri yaz
+                self._sled_read = True
+            self._sled_settings_step()
             return
         if exp.get("phase") is None:
             old = self.kb.read_sled()
@@ -300,8 +306,22 @@ class Engine(threading.Thread):
         elif exp["phase"] == "show" and now - exp["t_show"] >= SLED_SHOW:
             self.experiment_text = "2/2: eski yan ışık ayarı geri yükleniyor..."
             self._sled_restore_now()
+            self._sled_read = True
             self.stop_experiment("Yan ışık testi bitti, eski ayar geri yüklendi (%s). Yan ışık eski haline döndü mü?"
                                  % sled_text(exp["old"]))
+
+    def _sled_settings_step(self):
+        """Ayarlar > Yan ışık: bağlanınca bir kez oku; kullanıcı bir şey seçince, son yazmadan 1 sn sonra tek yazma."""
+        if self._sled_read:
+            v = self.kb.read_sled()
+            self._sled_read = False
+            if v is not None:
+                self.sled = v
+        want = self.sled_want
+        if want is not None and self.kb.can_write():
+            self.sled_want = None
+            if want != self.sled and self.kb.write_sled(want):
+                self.sled = list(want)
 
     def start_experiment(self, kind="hizli"):
         self.experiment = {"kind": kind, "t0": time.monotonic()}
@@ -426,6 +446,8 @@ class Engine(threading.Thread):
                         self.status = "araniyor"
                         try:
                             connected = self.kb.connect()
+                            if connected:
+                                self._sled_read = True        # Fn tuşlarıyla değişmiş olabilir: yeniden oku
                         except Exception:
                             log.exception("bağlantı hatası")
                             connected = False
@@ -578,6 +600,13 @@ class Controller:
         v = self.view()
         key = key or v["effect"]
         self.change({"akko": {k: dict(c) for k, c in (v.get("akko") or {}).items() if k != key}})
+
+    def set_sled(self, p):
+        """Yan ışık ayarı (kalıcı). Motor bir sonraki uygun anda tek kez yazar."""
+        from .protocol import valid_sled
+        if valid_sled(list(p)):
+            self.engine.sled_want = [int(v) for v in p]
+            self._changed(save=False)
 
     def start_experiment(self, kind):
         self.engine.start_experiment(kind)

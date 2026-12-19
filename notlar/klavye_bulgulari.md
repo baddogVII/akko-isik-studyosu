@@ -88,3 +88,7 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   kablosuzda farklı biçim: `0D` + 11 bayt, bayt başına iki seviye. Bu biçim kabloyla gönderilmez (kablolu yol kırpmaz).
   Alıcının USB kimliği ve aktarımı bilinmiyor: uygulama yalnızca kabloyu destekler (zaten yalnızca 3151:4015 arar).
 - **Asla gönderilmez:** 7F, AC, 2C, 30 ve Bluetooth alt komutu `AA A5 5A A5 5A` (flash siler). Uygulamada hiçbiri yok.
+- Uygulamada: Ayarlar > Genel > Yan ışık (mod, Dalga/Sabit Akış yönü, Işıltı/renk, hız, parlaklık, fabrika ayarı).
+  Bağlanınca 0x88 ile okunur; seçimler 0,5 sn beklenip birleştirilir, en fazla saniyede bir 0x08 yazılır; aynı ayar
+  yeniden yazılmaz. Kalıcıdır, uygulama kapanınca geri alınmaz. Hızın yönü ana ışıktaki gibi ters varsayıldı
+  (ekranda 4 = klavyeye 0); doğrulanmadı.

@@ -259,6 +259,10 @@ class Keyboard:
                 return False
             return self._send(viz_frame(cols))
 
+    def can_write(self):
+        """Kalıcı yazma için en kısa süre (MIN_WRITE_GAP) geçti mi."""
+        return time.monotonic() - self._last_write >= self.MIN_WRITE_GAP
+
     def read_sled(self):
         """Yan ışık ayarı (0x88): [mod, hız, parlaklık, seçenek, R, G, B] ya da None. Belleğe yazmaz."""
         with self.lock:

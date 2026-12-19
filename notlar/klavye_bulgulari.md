@@ -59,3 +59,15 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   (0x8D, 0x8E hariç), 0x97. Diğerleri (0x0F, 0x18–0x7D, 0x98–0xFF) yok sayılır. Yasak liste aynı: 0x7F, 0xAC, 0x2C, 0x30.
 - Uygulamanın kullandığı komutlar: 0x07, 0x87, 0x0D, 0x0E. 0x12 ya da mod 25 kodda yok (yalnızca eski bir yorumda geçiyor).
 - sharkfin bu klavyeyi (1165) tanımıyor; tanıma sırasında gönderdiği 0x89/0x8A/0x91/0x92/0x97 yalnızca okuma. Kullanılmayacak.
+
+## Analiz oturumundan, 19 Aralık 2026 (yan ışık 0x08, Fn kısayolları; firmware ve Cloud Driver kodundan, KLAVYEDE DENENMEDİ)
+- **Yan ışık yazma:** `08 mod hız parlaklık seçenek R G B ck8` (0x07 düzeni, sağlama bayt 8). **Okuma:** 0x88, yanıt bayt 1..7.
+  - Modlar: 0 Kapalı, 1 Her Zaman Açık, 2 Nefes, 3 Neon, 4 Dalga, 5 Sabit Akış. Hız 0..4 (yönü doğrulanmadı), parlaklık 0..4.
+  - Seçenek: alt yarı 7 Işıltı / 8 verilen RGB; üst yarı alt mod (Dalga sağ 0, sol 1, aşağı 2, yukarı 3; Sabit Akış zikzak 0, geri dön 1).
+  - Fabrika ayarı `04 03 04 07 FF FF FF`.
+  - **0x08 kalıcı belleğe yazar** (uyku süreleriyle aynı blok): yalnız ayar değişince, animasyonda asla. Canlı yol bilinmiyor.
+  - Uygulamaya eklenirse: önce 0x88 ile eski ayar okunup saklanır, ilk deneme tek yazmalı ve kullanıcı onaylı.
+- **Fn kısayolları (kalıcı, uygulama dışında değişebilir):** yan ışık Fn+sol Ctrl mod, Fn+Z parlaklık, Fn+X hız,
+  Fn+sol Alt renk. Ana ışık Fn+yukarı/aşağı parlaklık, Fn+=/- hız; efekt grupları Home 1,5,8,7,18 · PgUp 6,3,4,24,11 ·
+  PgDn 16,19,9,14,12 · End 2,23,10,17,15. Fn+F9..F12 tuş profili 1–4.
+- **0x12 (uyku süreleri):** sıfır denetimi yok, 0 hemen uyku olabilir. Uygulama göndermez.

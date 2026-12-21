@@ -463,15 +463,6 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_dalga.clicked.connect(lambda: self.c.start_experiment("dalga"))
         dl.addWidget(self.btn_dalga, 0, Qt.AlignLeft)
         dl.addSpacing(12)
-        dl.addWidget(_h2("Güne Açan Çiçekler'in gizli yönleri"))
-        dl.addWidget(_small("Cloud Driver'ın kodunda bu animasyon için iki yön (sağ ve sol) tanımlı, ama bu klavyede "
-                            "seçenek olarak gösterilmiyor. Test iki alt modu kırmızı renkle sırayla 8'er saniye açar "
-                            "(Işıltı açıkken yön seçilemiyor). Her adımda ışığın hangi yöne kaydığını not et. Klavyenin belleğine 2 kez yazar; test bitince eski efekt "
-                            "geri gelir. Test yaklaşık 16 saniye sürer."))
-        self.btn_cicek = QPushButton("Güne Açan Çiçekler testini başlat")
-        self.btn_cicek.clicked.connect(lambda: self.c.start_experiment("cicek"))
-        dl.addWidget(self.btn_cicek, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
         dl.addWidget(_h2("Çubuklarda renk ayarı 2"))
         dl.addWidget(_small("Müzik modunun daha önce \"kırmızı-yeşil karışık\" görünen renk ayarı. Test yaklaşık "
                             "20 saniye sürer, 3 adım. Klavyenin belleğine 1 kez yazar; test bitince eski ayar geri gelir."))
@@ -621,7 +612,6 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_renk2.setEnabled(exp is None)
         self.btn_ayri.setEnabled(exp is None)
         self.btn_yan.setEnabled(exp is None)
-        self.btn_cicek.setEnabled(exp is None)
         own = self._own_mode_text()
         if own != self.own_mode.text():
             self.own_mode.setText(own)

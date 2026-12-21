@@ -30,7 +30,8 @@ MODES = [
     (10, "Sinüs Dalgası", "Klavyede kıvrılarak ilerleyen dalga.", [], _K, {}),
     (11, "Akan Nehir", "Merkezden kenarlara ya da kenarlardan merkeze akan ışık. Klavyenin fabrika ayarı.",
      [(0, "Dış"), (1, "İç")], _K, {}),
-    (12, "Güne Açan Çiçekler", "Klavyede açılıp kapanan ışık çiçekleri.", [], _K, {}),
+    (12, "Güne Açan Çiçekler", "Klavyede açılıp kapanan ışık çiçekleri.", [(0, "Sağa doğru"), (1, "Sola doğru")], _K,
+     {}),   # alt modlar klavyenin listesinde yok; Cloud Driver kodunda right 0 / left 1
     (14, "Lazer", "Bastığın tuştan çıkan ışık çizgisi.", [], _T, {}),
     (15, "Zirve Dönüşü", "Klavyenin etrafında dönen ışık.", [(0, "Saat yönünün tersine"), (1, "Saat yönünde")], _K,
      {}),

@@ -127,12 +127,13 @@ class AkkoSim:
             self.items.append((self.seed.uniform(1, 15), self.seed.uniform(0.5, 5.5), T, self.seed.random()))
         self.items = [f for f in self.items if T - f[2] < 2.2][-8:]
         out = []
+        drift = 2.0 if sub != 1 else -2.0          # alt mod 0 sağa, 1 sola kayar
         for x, y in POS:
             h, v = 0.0, 0.0
             for fx, fy, t0, fh in self.items:
                 a = T - t0
                 r = a * 1.6
-                d = math.hypot(x - fx, (y - fy) * 1.2)
+                d = math.hypot(x - fx - a * drift, (y - fy) * 1.2)
                 w = max(0.0, 1 - abs(d - r) / 0.9) * (1 - a / 2.2)
                 if w > v:
                     h, v = fh + d * 0.05, w

@@ -143,13 +143,6 @@ def sled_text(p):
     return "%s, hız %d, parlaklık %d, renk %s" % (SLED_MODES.get(p[0], "bilinmeyen %d" % p[0]), p[1], p[2], color)
 
 
-# Deneysel: Güne Açan Çiçekler'in (mod 12, Cloud Driver'da LineWave) gizli alt modları. Cloud Driver kodunda
-# right 0 / left 1 tanımlı ama bu klavyenin listesinde seçenek gösterilmiyor. 8'er saniye, tek renk
-# (kırmızı): Işıltı açıkken yön seçilemiyordu (kullanıcı gözlemi).
-CICEK_STEPS = [(8.0, 0, "1/2: Güne Açan Çiçekler, alt mod 0 (Cloud Driver kodunda \"sağ\"). Bilinen hâl: soldan sağa. Kırmızı ışık hangi yöne kayıyor?"),
-               (16.0, 1, "2/2: Güne Açan Çiçekler, alt mod 1 (Cloud Driver kodunda \"sol\"). Sağdan sola kayıyor mu?")]
-
-
 def kesisme_keys(level):
     """Bir bandın seviyesinden yanan tuş sayısı (protokol notları: seviye 2..6 birer tuş ekler)."""
     return max(0, int(level) - 1)
@@ -235,7 +228,7 @@ class Engine(threading.Thread):
         self.paused = False            # önizleme sürümü çalışırken klavyeyi ona bırak
         self.sleeping = False          # bilgisayar uykuya geçiyor/uykuda: klavyeyi eski ışığına bırak
         self._asleep = threading.Event()
-        self.experiment = None         # Deneysel: {"kind": "hizli" | "kesisme" | "dalga" | "cicek" | "renk2" | "ayri" | "yan", "t0": ...}
+        self.experiment = None         # Deneysel: {"kind": "hizli" | "kesisme" | "dalga" | "renk2" | "ayri", "t0": ...}
         self.experiment_text = ""
         self.sled_restore = None       # yan ışık testinde geri yazılacak eski ayar
         self.sled = None               # klavyedeki yan ışık ayarı (bağlanınca okunur); kalıcı, uygulama geri almaz
@@ -383,15 +376,6 @@ class Engine(threading.Thread):
                         self.stop_experiment("Dalga yön testi bitti.")
                     else:
                         want = [4, 2, 4, (step[1] << 4) | 0x07, 0, 0, 0]
-                        self.experiment_text = step[2]
-                        cols, kb_hex = [MAXLV] * COLS, None
-                elif exp is not None and exp["kind"] == "cicek":
-                    t = now - exp["t0"]
-                    step = next((st for st in CICEK_STEPS if t < st[0]), None)
-                    if step is None:
-                        self.stop_experiment("Güne Açan Çiçekler testi bitti. İki adım arasında fark var mıydı?")
-                    else:
-                        want = [12, 2, 4, (step[1] << 4) | 0x08, 255, 0, 0]
                         self.experiment_text = step[2]
                         cols, kb_hex = [MAXLV] * COLS, None
                 elif exp is not None and exp["kind"] == "kesisme":

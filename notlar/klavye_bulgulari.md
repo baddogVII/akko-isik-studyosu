@@ -93,8 +93,8 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   yeniden yazılmaz. Kalıcıdır, uygulama kapanınca geri alınmaz. Hızın yönü ana ışıktaki gibi ters varsayıldı
   (ekranda 4 = klavyeye 0); doğrulanmadı.
 
-## Güne Açan Çiçekler gizli alt modları (deneme eklendi)
-- Mod 12 (Cloud Driver'da LineWave) için Cloud Driver kodu alt mod 0 = sağ, 1 = sol tanımlıyor; bu klavyenin listesinde seçenek yok.
-- İlk deneme Işıltı ile yapıldı (`07 0C 02 04 07/17 00 00 00`): yön farkı seçilemedi, çünkü Işıltıda tuşlar ayrı ayrı yanıp sönüyor.
-- Kullanıcı gözlemi: tek renkte bilinen hâl soldan sağa kayıyor (büyük ihtimalle alt mod 0 = "right", sağa doğru).
-- Test tek renge (kırmızı) çevrildi: `07 0C 02 04 08/18 FF 00 00`. Beklenti: alt mod 1 sağdan sola. Sonuç henüz yok.
+## Güne Açan Çiçekler gizli alt modları
+- Mod 12 (Cloud Driver'da LineWave): Cloud Driver kodu alt mod 0 = sağ, 1 = sol tanımlıyor; klavyenin listesinde yok.
+- Işıltı ile denendi (`07 0C 02 04 07/17 ...`): yön farkı seçilemedi, Işıltıda tuşlar ayrı ayrı yanıp sönüyor.
+- Kullanıcı gözlemi: tek renkte bilinen hâl (alt mod 0) soldan sağa kayıyor.
+- Uygulamaya alt mod olarak eklendi: 0 "Sağa doğru", 1 "Sola doğru". Alt mod 1 tek renkte klavyede henüz gözlenmedi.

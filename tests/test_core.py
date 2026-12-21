@@ -648,23 +648,14 @@ def test_side_light_settings_read_and_single_write(tmp_path):
     assert fake.sledparam == [2, 1, 4, 0x08, 255, 0, 0]               # kapanınca da kalır (kalıcı ayar)
 
 
-def test_cicek_sub_mode_experiment():
-    fake = protocol.FakeHid()
-    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
-    e.start()
-    time.sleep(0.3)
-    e.start_experiment("cicek")
-    time.sleep(0.3)
-    assert fake.ledparam == [12, 2, 4, 0x08, 255, 0, 0] and "alt mod 0" in e.experiment_text
-    e.experiment["t0"] -= 9                     # 2. adıma atla
-    time.sleep(1.2)
-    assert fake.ledparam == [12, 2, 4, 0x18, 255, 0, 0] and "alt mod 1" in e.experiment_text
-    e.experiment["t0"] -= 10                    # bitir
-    time.sleep(1.2)
-    assert e.experiment is None and fake.ledparam[0] == 20
-    e.stop()
-
-
 def test_light_trail_is_reactive():
     from akko_isik.core.akko_modes import AKKO, AKKO_KEYS
     assert "akko_19" in AKKO_KEYS and AKKO["akko_19"]["group"] == "tepki"
+
+
+def test_flowers_have_direction_sub_modes():
+    from akko_isik.core.akko_modes import params, item
+    s = S.defaults()
+    s["akko"]["akko_12"] = {"sub": 1, "isilti": False, "color": "#ff0000"}
+    assert params("akko_12", item(s, "akko_12")) == [12, 2, 4, 0x18, 255, 0, 0]   # sola doğru, tek renk
+    assert item(S.defaults(), "akko_12")["sub"] == 0                               # varsayılan: sağa doğru

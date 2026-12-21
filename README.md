@@ -27,7 +27,7 @@ with a live on-screen preview.
 | Chip | Yichip YC3121 |
 | Connection | USB cable (wireless modes not tested) |
 
-Other 5075B Plus variants (ANSI, ISO-DE, Nordic) have different device IDs and firmware builds and are **untested**.
+Other 5075B Plus variants (ANSI, ISO-DE, Nordic) may have different device IDs and firmware builds and are **untested**.
 Full technical details: [docs/KEYBOARD.md](docs/KEYBOARD.md).
 
 ## Installation

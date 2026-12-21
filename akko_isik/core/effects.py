@@ -319,7 +319,7 @@ class Cylon(Effect):
 class Matrix(Effect):
     """Matrix yağmuru. Klavye havada düşen bir nokta çizemez (sütunlar hep alttan dolar); bu yüzden bir akış
     sütunu bir anda tepeye kadar yakar, sonra ışığın üst ucu aşağı inerek söner: ışık akıp düşüyormuş gibi görünür."""
-    RATE = 6.0            # saniyede yeni akış (ortalama)
+    RATE = 4.0            # saniyede yeni akış (ortalama)
     HOLD = 0.06           # tepede bekleme
 
     def reset(self):
@@ -331,11 +331,13 @@ class Matrix(Effect):
         if self.next_t is None:
             self.next_t = t
         while t >= self.next_t:
-            free = [c for c in range(COLS) if t - self.last[c] > 0.35]       # aynı sütun hemen tekrarlanmasın
+            lit = {c for c, _, _ in self.streams}                            # yan yana iki sütun yanmasın
+            free = [c for c in range(COLS) if t - self.last[c] > 0.35       # aynı sütun hemen tekrarlanmasın
+                    and not lit & {c - 1, c, c + 1}]
             if free:
                 c = random.choice(free)
                 self.last[c] = t
-                self.streams.append((c, t, random.uniform(0.45, 1.3)))
+                self.streams.append((c, t, random.uniform(0.6, 1.6)))
             self.next_t += random.expovariate(self.RATE)
         h = [0.0] * COLS
         alive = []

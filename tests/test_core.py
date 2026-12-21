@@ -504,6 +504,7 @@ def test_matrix_rain_falls_from_top():
     for _ in range(120):
         f = m.frame(t, 1 / 30)
         assert len(f) == 16 and all(0 <= v <= 6 for v in f)
+        assert not any(f[i] > 0 and f[i + 1] > 0 for i in range(15))    # yan yana iki sütun yanmaz
         seen_full |= max(f) == 6
         if prev is not None:
             falling |= any(0 < f[i] < prev[i] for i in range(16))       # üst uç aşağı iniyor

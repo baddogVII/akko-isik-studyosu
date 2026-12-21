@@ -1,5 +1,5 @@
 """Akko Işık Stüdyosu: Akko 5075B Plus için ışık efektleri."""
-__version__ = "0.0.5a"
+__version__ = "0.0.6a"
 MAIN_APP_NAME = "AkkoIsikStudyosu"
 REPO = "baddogVII/akko-isik-studyosu"
 
@@ -10,7 +10,7 @@ except ImportError:
     CHANNEL, BUILD_REF = "kararli", ""
 
 PREVIEW = CHANNEL == "onizleme"
-PREVIEW_VERSION = "0.0.6previewbeta"     # önizleme sürümünün adı (bir sonraki sürüm + previewbeta)
+PREVIEW_VERSION = "0.0.7previewbeta"     # önizleme sürümünün adı (bir sonraki sürüm + previewbeta)
 # Önizleme kendi adıyla çalışır: ayrı ayar klasörü, ayrı tek kopya kilidi, Windows açılış kaydı yok.
 APP_NAME = MAIN_APP_NAME + ("-Onizleme" if PREVIEW else "")
 APP_TITLE = "Akko Işık Stüdyosu" + (" (Önizleme)" if PREVIEW else "")

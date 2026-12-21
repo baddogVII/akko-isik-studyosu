@@ -3,6 +3,12 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.6a
+- Yan ışık ayarları; Güne Açan Çiçekler'e Sağa/Sola doğru alt modları; Işık İzi "Tuşa basınca" listesinde;
+  Deneysel'e yan ışık testi.
+- Daha sakin Matrix yağmuru, uyku/uyanma desteği, komutlar arası 12 ms bekleme, 1–24 mod kilidi.
+  Ayrıntılar: `surum_notlari/v0.0.6a.md`.
+
 ## 0.0.5a
 - Matrix yağmuru; Deneysel'e renk ayarı 2 ve Ayrı alt mod testleri (ikisi de gerçek klavyede doğrulandı).
 - Klavye belleğine daha az yazma, parmak izi denetimli güncelleme, donmayan bağlantı denetimi, kendini yenileyen tuş

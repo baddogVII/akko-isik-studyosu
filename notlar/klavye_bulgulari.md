@@ -100,6 +100,8 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - Uygulamaya alt mod olarak eklendi: 0 "Sağa doğru", 1 "Sola doğru". Alt mod 1 tek renkte klavyede henüz gözlenmedi.
 
 ## Ayrı alt moduyla şekil çizme (0.0.7previewbeta)
-- Kalp atışı ve DNA efektleri müzik modunun Ayrı alt modunu kullanıyor (`07 14 04 04 14 R G B`): 6 satırın her biri
+- Kalp atışı efekti müzik modunun Ayrı alt modunu kullanıyor (`07 14 04 04 14 R G B`): 6 satırın her biri
   ortadan iki yana açıldığından ortalanmış şekiller çizilebiliyor. Satır başına iki bant aynı değerle gönderiliyor.
+- Gerçek klavye (0.0.7previewbeta): en geniş satırlar ortadayken (`4 6 6 4 2 1`) kalp elmasa benzedi; DNA beğenilmedi,
+  kaldırıldı. Kalp `4 5 4 3 1 0` yapıldı (geniş üst, sivri alt), dinlenirken %75 boy.
 - Sınır: satır tek parça açıldığı için kalbin üstündeki çentik çizilemiyor. Seviye başına kaç tuş açıldığı ölçülmedi.

@@ -360,14 +360,15 @@ class Matrix(Effect):
 class KalpAtisi(Effect):
     """Klavyenin ortasında çift vuruşla atan kalp (Ayrı alt modu: her satır ortadan iki yana açılır)."""
     ROWS = True
-    SHAPE = [4, 6, 6, 4, 2, 1]        # satır genişlikleri, üstten alta: iki yanı dolgun üst, sivri alt
+    SHAPE = [4, 5, 4, 3, 1, 0]        # satır genişlikleri, üstten alta: geniş üst, Z-X-C sırasında sivri uç
+                                      # (en geniş satır ortada olunca elmasa benziyordu)
     PERIOD = 1.1                      # bir nabız (saniye, hız 1'de)
 
     def frame(self, t, dt):
         ph = t % self.PERIOD
         beat = max(math.exp(-((ph - 0.0) / 0.07) ** 2), math.exp(-((ph - self.PERIOD) / 0.07) ** 2),
                    0.8 * math.exp(-((ph - 0.28) / 0.07) ** 2))          # "güm" ve biraz zayıf ikinci "güm"
-        k = 0.5 + 0.5 * beat                                           # dinlenirken yarı boy, vuruşta tam boy
+        k = 0.75 + 0.25 * beat                                         # dinlenirken de kalp, vuruşta biraz büyür
         return [w * k for w in self.SHAPE]
 
 
@@ -406,14 +407,6 @@ class KumSaati(Effect):
             left, right = dst, src
         cols = [float(v) for v in reversed(left)] + [float(v) for v in right]   # d=0 boğaz, ortadaki sütunlar
         return cols
-
-
-class DNA(Effect):
-    """İki iplik birbirinin içinden geçerek kayar: satırlar ortadan açılıp kapanır, düğümler aşağıdan yukarı akar."""
-    ROWS = True
-
-    def frame(self, t, dt):
-        return [max(1.0, MAXLV * abs(math.cos(math.pi * r / 3.5 + 2.2 * t))) for r in range(6)]
 
 
 class RenkDongusu(Effect):
@@ -478,7 +471,6 @@ EFFECTS = [
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
     ("kalp", "Kalp atışı", "Klavyenin ortasında çift vuruşla atan bir kalp.", KalpAtisi, "kendi"),
     ("kum_saati", "Kum saati", "Işık sol yarıdan ortadan akıp sağda yığılır, dolunca tersine döner.", KumSaati, "kendi"),
-    ("dna", "DNA", "İki iplik birbirinin içinden geçerek kayar; düğümler aşağıdan yukarı akar.", DNA, "kendi"),
     ("matrix", "Matrix yağmuru", "Sütunlar bir anda yanar, ışık yukarıdan aşağı akarak söner; yeşil kod yağmuru gibi.",
      Matrix, "kendi"),
 ]

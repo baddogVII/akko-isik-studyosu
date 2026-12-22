@@ -676,9 +676,10 @@ def test_heart_beats_in_ayri_sub_mode():
     from akko_isik.core.effects import KalpAtisi
     k = KalpAtisi()
     rest, beat = k.frame(0.7, 0.03), k.frame(0.0, 0.03)
-    assert beat == KalpAtisi.SHAPE and all(r < b for r, b in zip(rest, beat))
+    assert beat == KalpAtisi.SHAPE and all(r <= b for r, b in zip(rest, beat))
     from akko_isik.core.engine import rows_to_bands
-    assert rows_to_bands(beat) == [4, 4, 6, 6, 6, 6, 4, 4, 2, 2, 1, 1]
+    assert rows_to_bands(beat) == [4, 4, 5, 5, 4, 4, 3, 3, 1, 1, 0, 0]
+    assert rows_to_bands(rest)[2] == 4 and rows_to_bands(rest)[0] == 3          # dinlenirken de üstü geniş
 
 
 def test_hourglass_moves_sand_and_turns():
@@ -692,8 +693,3 @@ def test_hourglass_moves_sand_and_turns():
     assert k.frame(6.5, 0.03) == [0.0] * 8 + [6.0] * 8           # doldu, bekliyor
     assert k.frame(6.8 + 3.0, 0.03)[:8] != [0.0] * 8             # tersine akıyor
 
-
-def test_dna_rows_cross():
-    from akko_isik.core.effects import DNA
-    rows = DNA().frame(0.4, 0.03)
-    assert len(rows) == 6 and all(1 <= r <= 6 for r in rows) and max(rows) - min(rows) > 3

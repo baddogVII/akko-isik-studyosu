@@ -132,6 +132,8 @@ def _screenshots(app, win, ctrl, out):
               (700, lambda: ctrl.key_event(4, True)), (60, lambda: ctrl.key_event(4, False)),
               (140, lambda: shot("04_dalga.png")),
               (10, lambda: ctrl.update({"effect": "matrix"})), (1500, lambda: shot("04b_matrix_yagmuru.png")),
+              (10, lambda: ctrl.update({"effect": "kalp"})), (1400, lambda: shot("04c_kalp_atisi.png")),
+              (10, lambda: ctrl.update({"effect": "kum_saati"})), (2500, lambda: shot("04d_kum_saati.png")),
               (10, lambda: ctrl.update({"sim_on": True})),
               (10, lambda: ctrl.change({"effect": "bloklar", "colors": {"bloklar": "#9b5cff"}})),
               (2500, lambda: shot("05_simulasyon.png")),

@@ -98,3 +98,8 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - Işıltı ile denendi (`07 0C 02 04 07/17 ...`): yön farkı seçilemedi, Işıltıda tuşlar ayrı ayrı yanıp sönüyor.
 - Kullanıcı gözlemi: tek renkte bilinen hâl (alt mod 0) soldan sağa kayıyor.
 - Uygulamaya alt mod olarak eklendi: 0 "Sağa doğru", 1 "Sola doğru". Alt mod 1 tek renkte klavyede henüz gözlenmedi.
+
+## Ayrı alt moduyla şekil çizme (0.0.7previewbeta)
+- Kalp atışı ve DNA efektleri müzik modunun Ayrı alt modunu kullanıyor (`07 14 04 04 14 R G B`): 6 satırın her biri
+  ortadan iki yana açıldığından ortalanmış şekiller çizilebiliyor. Satır başına iki bant aynı değerle gönderiliyor.
+- Sınır: satır tek parça açıldığı için kalbin üstündeki çentik çizilemiyor. Seviye başına kaç tuş açıldığı ölçülmedi.

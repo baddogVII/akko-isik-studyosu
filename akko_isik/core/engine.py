@@ -10,7 +10,7 @@ from . import settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
 from .akko_sim import AkkoSim
 from .effects import EFFECTS, MAXLV
-from .protocol import COLS, CYCLE, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
+from .protocol import COLS, CYCLE, OPT_AYRI, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
 from .winsys import get_autostart, idle_seconds, set_autostart
 
 log = logging.getLogger("akko")
@@ -181,6 +181,33 @@ def kesisme_pixels(bands, rgb=(0, 255, 0)):
     return out
 
 
+def rows_to_bands(rows):
+    """Ayrı alt modu için 6 satır genişliği (0..6) -> 12 bant (satır başına iki bant, ikisi de aynı)."""
+    out = []
+    for w in list(rows)[:6]:
+        v = max(0, min(MAXLV, int(round(w))))
+        out += [v, v]
+    return out
+
+
+def ayri_pixels(bands, rgb):
+    """Ekrandaki temsili görüntü (Ayrı): her satır ortadan iki yana, genişliğiyle orantılı açılır."""
+    from .layout import KEYS
+    rows = {}
+    for k in KEYS:
+        rows.setdefault(k["r"], []).append(k)
+    out = [(0, 0, 0)] * len(KEYS)
+    for r, keys in rows.items():
+        if 2 * r + 1 >= len(bands):
+            continue
+        keys = sorted(keys, key=lambda k: k["x"])
+        n = round(len(keys) * max(bands[2 * r], bands[2 * r + 1]) / MAXLV)
+        start = (len(keys) - n) // 2
+        for k in keys[start:start + n]:
+            out[k["i"]] = rgb
+    return out
+
+
 def fast_test_color(t):
     """Hızlı renk testinde t saniyedeki renk; test bittiyse None."""
     if t < 6:
@@ -248,11 +275,11 @@ class Engine(threading.Thread):
             self.events.append((col, bool(down)))
 
     def _compute(self, lane, akko_sim, s, key, dt, events, now):
-        """Bir efekt için: (sütunlar, önizleme rengi, tuş renkleri, klavye ayarı, canlı renk)."""
+        """Bir efekt için: (sütunlar, önizleme rengi, tuş renkleri, klavye ayarı, canlı renk, bantlar)."""
         if key in AKKO:                                     # AkkoRGB: klavye kendisi çizer
             it = akko_item(s, key)
             pixels = akko_sim.step(AKKO[key]["num"], it, now, dt, events)
-            return [MAXLV] * COLS, akko_preview(s, key), pixels, akko_params(key, it), None
+            return [MAXLV] * COLS, akko_preview(s, key), pixels, akko_params(key, it), None, None
         cfg = S.effect_cfg(s, key)
         cols = lane.step(key, cfg, dt, events)
         stored = s.get("colors", {}).get(key)
@@ -267,13 +294,19 @@ class Engine(threading.Thread):
             pixels = akko_sim.step(fw[0], it, now, dt, [])
             opt = (fw[1] << 4) | (0x08 if rgb else 0x07)
             params = [fw[0], 4 - it["speed"], it["bright"], opt] + list(rgb or (0, 0, 0))
-            return [MAXLV] * COLS, hex_or_none(rgb), pixels, params, None
+            return [MAXLV] * COLS, hex_or_none(rgb), pixels, params, None, None
         akko_sim.num = None
         rgb = lane.live(stored, cfg["intensity"])
         if rgb is not None:                                 # bütün klavye tek renk (0x0E)
-            return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb
+            return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb, None
         hex_ = lane.override() or stored
-        return cols, hex_, None, music_params(color_mode(hex_)), None
+        if lane.effects[key].ROWS:                          # ortalanmış şekil: müzik modu, Ayrı alt modu
+            bands = rows_to_bands(cols)
+            mode = color_mode(hex_)
+            shown = mode if isinstance(mode, tuple) else (255, 60, 60)
+            return ([MAXLV] * COLS, hex_, ayri_pixels(bands, shown), music_params(mode, option=OPT_AYRI), None,
+                    bands)
+        return cols, hex_, None, music_params(color_mode(hex_)), None, None
 
     def _sled_restore_now(self):
         if self.sled_restore is not None and self.kb is not None:
@@ -415,14 +448,14 @@ class Engine(threading.Thread):
                         self.experiment_text = next(txt for end, txt in FAST_STEPS if t < end)
                         cols, kb_hex = [MAXLV] * COLS, _hex(rgb)
                 if exp is None or self.experiment is None:
-                    cols, kb_hex, pixels, want, live = self._compute(self.kb_lane, self.kb_akko, s, key, dt, events,
-                                                                     now)
+                    cols, kb_hex, pixels, want, live, bands = self._compute(self.kb_lane, self.kb_akko, s, key, dt,
+                                                                            events, now)
                 if self.kb is not None:
                     self.kb.set_params(want)
 
                 if s.get("sim_on") and self.experiment is None:
                     (self.preview, self.color_hex, self.pixels,
-                     _w, _l) = self._compute(self.sim_lane, self.sim_akko, sim, sim["effect"], dt, events, now)
+                     _w, _l, _b) = self._compute(self.sim_lane, self.sim_akko, sim, sim["effect"], dt, events, now)
                     self.preview_effect = sim["effect"]
                 else:
                     self.sim_lane.current = None

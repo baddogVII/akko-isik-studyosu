@@ -17,6 +17,8 @@ class Effect:
     ANIMS = []          # [(anahtar, ad)] — birden çok animasyonu olan efektler için; ilki varsayılan
     LIVE = False        # True: bütün klavye tek renk, hızlı renk komutuyla (0x0E) çizilir; live() kullanılır
     COLORS = "all"      # renk seçenekleri: "all", "live" (renk döngüsü + tek renk), "none"
+    ROWS = False        # True: frame() 16 sütun yerine 6 satır genişliği döndürür (üstten alta, 0..6); klavyenin
+                        # müzik modu Ayrı alt modunda satırlar ortadan iki yana açılır (ortalanmış şekiller)
     cfg = {}            # motor her karede efektin ayarlarını (hız, yoğunluk, anim) buraya koyar
 
     def __init__(self):
@@ -355,6 +357,65 @@ class Matrix(Effect):
         return h
 
 
+class KalpAtisi(Effect):
+    """Klavyenin ortasında çift vuruşla atan kalp (Ayrı alt modu: her satır ortadan iki yana açılır)."""
+    ROWS = True
+    SHAPE = [4, 6, 6, 4, 2, 1]        # satır genişlikleri, üstten alta: iki yanı dolgun üst, sivri alt
+    PERIOD = 1.1                      # bir nabız (saniye, hız 1'de)
+
+    def frame(self, t, dt):
+        ph = t % self.PERIOD
+        beat = max(math.exp(-((ph - 0.0) / 0.07) ** 2), math.exp(-((ph - self.PERIOD) / 0.07) ** 2),
+                   0.8 * math.exp(-((ph - 0.28) / 0.07) ** 2))          # "güm" ve biraz zayıf ikinci "güm"
+        k = 0.5 + 0.5 * beat                                           # dinlenirken yarı boy, vuruşta tam boy
+        return [w * k for w in self.SHAPE]
+
+
+class KumSaati(Effect):
+    """Kum saati yatırılmış gibi: sol yarıdaki ışık ortadan akıp sağ yarıda yığılır, sonra tersine döner."""
+    FLOW = 6.0            # bir yönde akış süresi (saniye, hız 1'de)
+    HOLD = 0.8            # dolunca bekleme
+    HALF = COLS // 2
+
+    def reset(self):
+        # Hücre sırası: sağda yığın boğazdan (ortadan) başlayıp üçgen şeklinde büyür; solda yüzey boğazın
+        # yanından çöker. (uzaklık, seviye) çiftleri; her sütun tutarlı kalır (üstteki önce gider, alttaki önce gelir).
+        cells = [(d, lv) for d in range(self.HALF) for lv in range(1, MAXLV + 1)]
+        self.fill = sorted(cells, key=lambda c: (c[0] + c[1], c[1]))
+        self.drain = sorted(cells, key=lambda c: (c[0] + (MAXLV - c[1]), -c[1]))
+
+    def _side(self, order, n):
+        h = [0] * self.HALF
+        for d, lv in order[:n]:
+            h[d] = max(h[d], lv)
+        return h
+
+    def frame(self, t, dt):
+        cycle = self.FLOW + self.HOLD
+        phase, left_to_right = t % cycle, int(t // cycle) % 2 == 0
+        n = len(self.fill)
+        moved = min(n, int(n * phase / self.FLOW))
+        src = self._side(self.drain, n)                                # kaynak: önce dolu, sonra boşalır
+        for d, lv in self.drain[:moved]:
+            if src[d] >= lv:
+                src[d] = lv - 1
+        dst = self._side(self.fill, moved)
+        if left_to_right:
+            left, right = src, dst
+        else:
+            left, right = dst, src
+        cols = [float(v) for v in reversed(left)] + [float(v) for v in right]   # d=0 boğaz, ortadaki sütunlar
+        return cols
+
+
+class DNA(Effect):
+    """İki iplik birbirinin içinden geçerek kayar: satırlar ortadan açılıp kapanır, düğümler aşağıdan yukarı akar."""
+    ROWS = True
+
+    def frame(self, t, dt):
+        return [max(1.0, MAXLV * abs(math.cos(math.pi * r / 3.5 + 2.2 * t))) for r in range(6)]
+
+
 class RenkDongusu(Effect):
     """Bütün klavye yumuşakça renkten renge geçer (hızlı renk komutuyla)."""
     LIVE = True
@@ -415,6 +476,9 @@ EFFECTS = [
     ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir.",
      Bloklar, "kendi"),
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
+    ("kalp", "Kalp atışı", "Klavyenin ortasında çift vuruşla atan bir kalp.", KalpAtisi, "kendi"),
+    ("kum_saati", "Kum saati", "Işık sol yarıdan ortadan akıp sağda yığılır, dolunca tersine döner.", KumSaati, "kendi"),
+    ("dna", "DNA", "İki iplik birbirinin içinden geçerek kayar; düğümler aşağıdan yukarı akar.", DNA, "kendi"),
     ("matrix", "Matrix yağmuru", "Sütunlar bir anda yanar, ışık yukarıdan aşağı akarak söner; yeşil kod yağmuru gibi.",
      Matrix, "kendi"),
 ]

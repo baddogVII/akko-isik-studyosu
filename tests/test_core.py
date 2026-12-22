@@ -36,7 +36,7 @@ def test_effects_stay_in_range():
                 e.press(c, t)
                 e.release(c, t + 0.2)
             raw = e.frame(t, 1 / 30)
-            assert len(raw) == 16 and all(math.isfinite(v) for v in raw), key
+            assert len(raw) == (6 if cls.ROWS else 16) and all(math.isfinite(v) for v in raw), key
             t += 1 / 30
 
 
@@ -517,7 +517,8 @@ def test_schema2_file_gets_matrix_color_only(tmp_path):
     p = tmp_path / "a.json"
     p.write_text(json.dumps({"schema": 2, "effect": "ates", "colors": {"ates": "#ff4a1c"}}), encoding="utf-8")
     s = S.load(str(p))
-    assert s["colors"] == {"ates": "#ff4a1c", "matrix": "#00ff41"} and s["schema"] == 3   # nefes geri eklenmez
+    assert s["colors"] == {"ates": "#ff4a1c", "matrix": "#00ff41", "kalp": "#ff1a3c", "kum_saati": "#ffb03a"}
+    assert s["schema"] == 4                                                     # nefes geri eklenmez
 
 
 def test_renk2_and_ayri_experiments():
@@ -660,3 +661,39 @@ def test_flowers_have_direction_sub_modes():
     s["akko"]["akko_12"] = {"sub": 1, "isilti": False, "color": "#ff0000"}
     assert params("akko_12", item(s, "akko_12")) == [12, 2, 4, 0x18, 255, 0, 0]   # sola doğru, tek renk
     assert item(S.defaults(), "akko_12")["sub"] == 0                               # varsayılan: sağa doğru
+
+
+def test_heart_beats_in_ayri_sub_mode():
+    fake = protocol.FakeHid()
+    s = S.defaults()
+    s["effect"] = "kalp"
+    e = Engine(fake, s, idle_fn=lambda: 0)
+    e.start()
+    time.sleep(0.6)
+    assert fake.ledparam[:4] == [20, 4, 4, (protocol.OPT_AYRI << 4) | protocol.FLAG_COLOR]
+    assert fake.ledparam[4:] == [0xFF, 0x1A, 0x3C]
+    e.stop()
+    from akko_isik.core.effects import KalpAtisi
+    k = KalpAtisi()
+    rest, beat = k.frame(0.7, 0.03), k.frame(0.0, 0.03)
+    assert beat == KalpAtisi.SHAPE and all(r < b for r, b in zip(rest, beat))
+    from akko_isik.core.engine import rows_to_bands
+    assert rows_to_bands(beat) == [4, 4, 6, 6, 6, 6, 4, 4, 2, 2, 1, 1]
+
+
+def test_hourglass_moves_sand_and_turns():
+    from akko_isik.core.effects import KumSaati
+    k = KumSaati()
+    start = k.frame(0.0, 0.03)
+    assert start == [6.0] * 8 + [0.0] * 8                       # sol dolu, sağ boş
+    mid = k.frame(3.0, 0.03)
+    assert 0 < sum(mid[8:]) < 48 and sum(mid[:8]) + sum(mid[8:]) in (47.0, 48.0, 49.0)
+    assert mid[8] >= mid[15] and mid[7] <= mid[0]                # yığın ortada, çukur ortada
+    assert k.frame(6.5, 0.03) == [0.0] * 8 + [6.0] * 8           # doldu, bekliyor
+    assert k.frame(6.8 + 3.0, 0.03)[:8] != [0.0] * 8             # tersine akıyor
+
+
+def test_dna_rows_cross():
+    from akko_isik.core.effects import DNA
+    rows = DNA().frame(0.4, 0.03)
+    assert len(rows) == 6 and all(1 <= r <= 6 for r in rows) and max(rows) - min(rows) > 3

@@ -93,20 +93,10 @@ def _build_tray(app, win, ctrl):
     return tray
 
 
-def _open_color_dialog(win):
-    from PySide6.QtGui import QColor
-    from PySide6.QtWidgets import QColorDialog
-    dlg = QColorDialog(QColor("#ff2a2a"), win)
-    dlg.setWindowTitle("Pick a colour")
-    dlg.show()
-    return dlg
-
-
 def _screenshots(app, win, ctrl, out):
     """CI için: birkaç durumun ekran görüntüsünü alır ve çıkar."""
     os.makedirs(out, exist_ok=True)
     steps = []
-    held = {}
 
     def shot(name):
         win.grab().save(os.path.join(out, name))
@@ -137,28 +127,14 @@ def _screenshots(app, win, ctrl, out):
               (140, lambda: shot("04_dalga.png")),
               (10, lambda: ctrl.update({"effect": "matrix"})), (1500, lambda: shot("04b_matrix_yagmuru.png")),
               (10, lambda: ctrl.update({"effect": "kum_saati"})), (2500, lambda: shot("04d_kum_saati.png")),
-              (10, lambda: ctrl.update({"sim_on": True})),
-              (10, lambda: ctrl.change({"effect": "bloklar", "colors": {"bloklar": "#9b5cff"}})),
-              (2500, lambda: shot("05_simulasyon.png")),
-              (10, lambda: ctrl.update({"sim_on": False})),
               (10, lambda: ctrl.update({"effect": "akko_7"})),
               (10, lambda: ctrl.set_akko({"isilti": False, "color": "#2ee06a", "sub": 1})),
               (700, lambda: shot("05b_akkorgb.png")),
               (10, lambda: part(win.inspector, "05c_akkorgb_sag_panel.png")),
               (10, lambda: ctrl.update({"effect": "akko_11"})), (900, lambda: shot("05d_akkorgb_akan_nehir.png")),
-              (10, lambda: part(win.stack, "05e_akkorgb_listeler.png")),
-              (10, lambda: held.update(dlg=_open_color_dialog(win))),
-              (500, lambda: (held["dlg"].grab().save(os.path.join(out, "05f_renk_secici.png")), held["dlg"].close())),
-              (10, lambda: win.go("settings")), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
-              (10, lambda: ctrl.start_experiment("hizli")), (7500, lambda: shot("06b_deneysel_hizli_renk.png")),
-              (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: ctrl.start_experiment("kesisme")), (12000, lambda: shot("06c_deneysel_kesisme.png")),
-              (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: ctrl.start_experiment("renk2")), (1500, lambda: shot("06d_deneysel_renk2.png")),
-              (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: ctrl.start_experiment("ayri")), (1500, lambda: shot("06e_deneysel_ayri.png")),
-              (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: win.settings_tabs.setCurrentIndex(0)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
+              (10, lambda: ctrl.update({"effect": "ates"})), (10, lambda: ctrl.change({"colors": {"ates": "#ff7a1a"}})),
+              (900, lambda: shot("05g_tek_renk_secici.png")),
+              (10, lambda: win.go("settings")), (500, lambda: shot("06_ayarlar_sekmesi.png")),
               (10, lambda: win.go("devices")), (500, lambda: shot("06f_cihazlar.png")),
               (10, lambda: win.go("profiles")), (300, lambda: shot("06g_profiller.png")),
               (10, lambda: win.go("effects")),

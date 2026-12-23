@@ -13,6 +13,12 @@ from .strings_en import SLED_MODES_EN as SLED_MODES, SLED_SUBS_EN as SUBS
 from .widgets import RainbowButton, _color_dot, _small
 
 
+def _field(text):
+    lb = QLabel(text)
+    lb.setObjectName("field")
+    return lb
+
+
 class SideLightPanel(QWidget):
     def __init__(self, controller, parent=None):
         super().__init__(parent)
@@ -31,22 +37,24 @@ class SideLightPanel(QWidget):
         bl.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.body)
 
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Mode"))
+        bl.setSpacing(6)
+        bl.addWidget(_field("Mode"))
         self.mode = QComboBox()
         for num, name in SLED_MODES.items():
             self.mode.addItem(name, num)
         self.mode.currentIndexChanged.connect(lambda _i: self._changed())
-        row.addWidget(self.mode)
+        bl.addWidget(self.mode)
+        self.sub_label = _field("Direction")
+        bl.addWidget(self.sub_label)
         self.sub = QComboBox()
         self.sub.currentIndexChanged.connect(lambda _i: self._changed())
-        row.addWidget(self.sub)
-        row.addStretch(1)
-        bl.addLayout(row)
+        bl.addWidget(self.sub)
+        bl.addSpacing(4)
 
         self.color_row = QWidget()
         cr = QHBoxLayout(self.color_row)
         cr.setContentsMargins(0, 0, 0, 0)
+        cr.setSpacing(6)
         self.btn_isilti = RainbowButton("Dazzle")
         self.btn_isilti.setObjectName("palette")
         self.btn_isilti.setCheckable(True)
@@ -60,14 +68,17 @@ class SideLightPanel(QWidget):
         cr.addWidget(self.btn_isilti)
         cr.addWidget(self.btn_color)
         cr.addStretch(1)
+        bl.addWidget(_field("Color"))
         bl.addWidget(self.color_row)
+        bl.addSpacing(4)
 
         self.sliders = {}
         for key, title in (("speed", "Speed"), ("bright", "Brightness")):
             head = QHBoxLayout()
-            head.addWidget(QLabel(title))
+            head.addWidget(_field(title))
             head.addStretch(1)
             out = QLabel("")
+            out.setObjectName("readout")
             head.addWidget(out)
             bl.addLayout(head)
             sld = QSlider(Qt.Horizontal)
@@ -79,10 +90,8 @@ class SideLightPanel(QWidget):
 
         self.btn_factory = QPushButton("Restore factory side light")
         self.btn_factory.clicked.connect(lambda: self._set(list(SLED_FACTORY)))
+        bl.addSpacing(6)
         bl.addWidget(self.btn_factory, 0, Qt.AlignLeft)
-        lay.addWidget(_small("Saved to keyboard memory; it stays after the app closes. It can also be changed on "
-                             "the keyboard: Fn+left Ctrl mode, Fn+Z brightness, Fn+X speed, Fn+left Alt colour. "
-                             "The app reads it when the keyboard connects.", "muted"))
         self._apply(None)
         self.body.setVisible(False)
 
@@ -127,6 +136,7 @@ class SideLightPanel(QWidget):
         for val, name in SUBS.get(mode, []):
             self.sub.addItem(name, val)
         self.sub.setVisible(mode in SUBS)
+        self.sub_label.setVisible(mode in SUBS)
         if mode in SUBS:
             self.sub.setCurrentIndex(max(0, self.sub.findData(cur)))
 
@@ -170,15 +180,16 @@ class SideLightPanel(QWidget):
         connected = e.status == "bagli"
         known = e.sled
         if not connected:
-            text = "The side light setting appears here once the keyboard is connected."
+            text = "Keyboard not connected."
         elif known is None:
-            text = "Reading the side light setting..."
+            text = "Reading…"
         elif e.sled_want is not None or self._send.isActive():
-            text = "Writing to the keyboard..."
+            text = "Saving…"
         else:
-            text = "Current side light setting on the keyboard:"
+            text = ""
         if self.state.text() != text:
             self.state.setText(text)
+        self.state.setVisible(bool(text))
         ready = connected and known is not None
         if self.body.isVisibleTo(self) != ready:
             self.body.setVisible(ready)

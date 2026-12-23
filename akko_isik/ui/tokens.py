@@ -2,13 +2,13 @@
 theme.qss içindeki @ad yer tutucuları bu değerlerle doldurulur."""
 
 # Renk sistemi: Dark Corona / Amber
-BG_CANVAS = "#0B0D12"        # tutulmanın koyu çekirdeği (saf siyah değil)
-BG_SURFACE = "#141821"       # paneller, sol menü, sağ panel
-BG_ELEVATED = "#1B212E"      # giriş kutuları, üzerine gelme, etkin hap düğmeler
-BORDER_SUBTLE = "#262E3D"
-TEXT_PRIMARY = "#EDF1F7"
-TEXT_SECONDARY = "#9AA5B8"
-TEXT_DISABLED = "#5B6577"
+BG_CANVAS = "#08090A"        # tutulmanın koyu çekirdeği (saf siyah değil; kullanıcı isteğiyle maviliği alındı)
+BG_SURFACE = "#0F1011"       # paneller, sol menü, sağ panel
+BG_ELEVATED = "#18191B"      # giriş kutuları, üzerine gelme, etkin hap düğmeler
+BORDER_SUBTLE = "#222326"
+TEXT_PRIMARY = "#EEEEEF"
+TEXT_SECONDARY = "#9D9DA3"
+TEXT_DISABLED = "#5E5E64"
 ACCENT_PRIMARY = "#F5B700"   # korona altını
 ACCENT_SECONDARY = "#FF7A1A" # dış parıltı kehribarı
 STATUS_OK = "#38D399"
@@ -20,8 +20,8 @@ DISPLAY_FONT = "Segoe UI Semibold"
 BODY_FONT = "Segoe UI"
 
 # Ölçüler (piksel)
-RAIL_WIDTH = 216
-INSPECTOR_WIDTH = 300
+RAIL_WIDTH = 200
+INSPECTOR_WIDTH = 290
 RADIUS = 10
 RADIUS_SMALL = 7
 RADIUS_PX, RADIUS_SMALL_PX = "%dpx" % RADIUS, "%dpx" % RADIUS_SMALL

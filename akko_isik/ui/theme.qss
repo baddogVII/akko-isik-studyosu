@@ -15,6 +15,9 @@ QPushButton#nav { text-align: left; border: none; border-radius: @radius_small_p
 QPushButton#nav:hover { background: @bg_elevated; color: @text_primary; }
 QPushButton#nav:checked { background: @bg_elevated; color: @accent_primary; font-weight: 600; }
 QFrame#telemetry { border-top: 1px solid @border_subtle; }
+QLabel#deviceName { font-weight: 600; font-size: 10pt; }
+QPushButton#tool { min-width: 34px; max-width: 34px; min-height: 30px; padding: 0; font-size: 13pt; border-radius: @radius_small_px; }
+QPushButton#tool:hover { border-color: @accent_primary; color: @accent_primary; }
 QLabel#telemetryHead { color: @text_disabled; font-size: 8.5pt; }
 QLabel#telemetryValue { color: @text_secondary; font-size: 9pt; }
 
@@ -43,7 +46,7 @@ QPushButton:hover { border-color: @accent_primary; }
 QPushButton:disabled { color: @text_disabled; border-color: @border_subtle; background: @bg_surface; }
 QPushButton#primary { background: @accent_primary; color: @bg_canvas; border-color: @accent_primary; font-weight: 600; }
 QPushButton#primary:hover { background: @accent_secondary; border-color: @accent_secondary; }
-QPushButton#primary:disabled { background: #4A3D12; border-color: #4A3D12; color: #1B212E; }
+QPushButton#primary:disabled { background: #4A3D12; border-color: #4A3D12; color: @bg_elevated; }
 QPushButton#power { background: transparent; }
 QPushButton#power[stopped="true"] { border-color: @accent_secondary; color: @accent_secondary; }
 QPushButton#segment { border-radius: @radius_small_px; padding: 6px 18px; color: @text_secondary; background: transparent;

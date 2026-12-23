@@ -180,3 +180,94 @@ def _small(text, name="note"):
     lb.setObjectName(name)
     lb.setWordWrap(True)
     return lb
+
+
+class ColorPicker(QWidget):
+    """Satır içi renk seçici: solda doygunluk/parlaklık karesi, sağda dikey ton çubuğu (referans tasarımdaki gibi).
+    Sürüklerken colorChanged('#rrggbb') yayar; komut kuyruğu art arda gelenleri birleştirir."""
+    colorChanged = Signal(str)
+    BAR = 14
+    GAP = 10
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.h, self.s, self.v = 0.12, 1.0, 1.0
+        self._drag = None
+        self.setMinimumHeight(110)
+        self.setFixedHeight(120)
+        self.setCursor(Qt.CrossCursor)
+
+    def set_color(self, hex_):
+        c = QColor(hex_)
+        if not c.isValid():
+            return
+        h, s, v, _ = c.getHsvF()
+        if h >= 0:
+            self.h = h
+        self.s, self.v = s, v
+        self.update()
+
+    def color(self):
+        return QColor.fromHsvF(self.h, self.s, self.v).name()
+
+    def _rects(self):
+        w, h = self.width(), self.height()
+        sq = QRectF(0.5, 0.5, w - self.BAR - self.GAP - 1, h - 1)
+        bar = QRectF(w - self.BAR - 0.5, 0.5, self.BAR, h - 1)
+        return sq, bar
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        sq, bar = self._rects()
+        r = 6
+        g = QLinearGradient(sq.topLeft(), sq.topRight())
+        g.setColorAt(0, QColor(255, 255, 255))
+        g.setColorAt(1, QColor.fromHsvF(self.h, 1, 1))
+        p.setPen(Qt.NoPen)
+        p.setBrush(g)
+        p.drawRoundedRect(sq, r, r)
+        dark = QLinearGradient(sq.topLeft(), sq.bottomLeft())
+        dark.setColorAt(0, QColor(0, 0, 0, 0))
+        dark.setColorAt(1, QColor(0, 0, 0, 255))
+        p.setBrush(dark)
+        p.drawRoundedRect(sq, r, r)
+        hue = QLinearGradient(bar.topLeft(), bar.bottomLeft())
+        for i in range(7):
+            hue.setColorAt(i / 6, QColor.fromHsvF((i / 6) % 1.0, 1, 1))
+        p.setBrush(hue)
+        p.drawRoundedRect(bar, 4, 4)
+        x = sq.left() + self.s * sq.width()
+        y = sq.top() + (1 - self.v) * sq.height()
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(255, 255, 255), 2))
+        p.drawEllipse(QRectF(x - 5, y - 5, 10, 10))
+        p.setPen(QPen(QColor(0, 0, 0, 120), 1))
+        p.drawEllipse(QRectF(x - 6.5, y - 6.5, 13, 13))
+        hy = bar.top() + self.h * bar.height()
+        p.setPen(QPen(QColor(255, 255, 255), 2))
+        p.drawRoundedRect(QRectF(bar.left() - 2, hy - 3, bar.width() + 4, 6), 3, 3)
+        p.end()
+
+    def _pick(self, pos):
+        sq, bar = self._rects()
+        if self._drag == "bar":
+            self.h = min(0.999, max(0.0, (pos.y() - bar.top()) / bar.height()))
+        else:
+            self.s = min(1.0, max(0.0, (pos.x() - sq.left()) / sq.width()))
+            self.v = min(1.0, max(0.0, 1 - (pos.y() - sq.top()) / sq.height()))
+        self.update()
+        self.colorChanged.emit(self.color())
+
+    def mousePressEvent(self, ev):
+        sq, bar = self._rects()
+        pos = ev.position()
+        self._drag = "bar" if pos.x() >= bar.left() - self.GAP / 2 else "sq"
+        self._pick(pos)
+
+    def mouseMoveEvent(self, ev):
+        if self._drag:
+            self._pick(ev.position())
+
+    def mouseReleaseEvent(self, ev):
+        self._drag = None

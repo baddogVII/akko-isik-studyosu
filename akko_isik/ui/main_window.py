@@ -406,8 +406,9 @@ class MainWindow(UpdateMixin, QMainWindow):
             groups = [("Reactive", [e[0] for e in EFFECTS if e[4] == "tepki"]),
                       ("Ambient", [e[0] for e in EFFECTS if e[4] == "kendi"])]
         else:
-            groups = [("Ambient", [akko_key(m[0]) for m in AKKO_MODES if m[4] == "kendi"]),
-                      ("Reactive", [akko_key(m[0]) for m in AKKO_MODES if m[4] == "tepki"])]
+            modes = sorted(AKKO_MODES, key=lambda m: EN.CLOUD_ORDER.index(m[0]))
+            groups = [("Ambient", [akko_key(m[0]) for m in modes if m[4] == "kendi"]),
+                      ("Reactive", [akko_key(m[0]) for m in modes if m[4] == "tepki"])]
         box.addItem("Select…", None)
         for title, keys in groups:
             box.addItem("— %s —" % title, None)

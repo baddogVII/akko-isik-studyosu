@@ -27,28 +27,28 @@ ANIMS_EN = {"tum": "All keys", "sinus": "Sine wave", "yatay_sag": "Horizontal fl
 # AkkoRGB (klavyenin kendi animasyonları): numara -> (ad, açıklama, {alt mod değeri: ad})
 AKKO_EN = {
     1: ("Always On", "All keys stay lit. With Dazzle on, rainbow colours from left to right.", {}),
-    2: ("Breathing", "All keys slowly fade in and out. With Dazzle on, each breath changes colour.", {}),
+    2: ("Breath", "All keys slowly fade in and out. With Dazzle on, each breath changes colour.", {}),
     3: ("Neon", "The whole keyboard blends smoothly from colour to colour.", {}),
     4: ("Wave", "A colour wave flowing across the keyboard.",
         {2: "Down", 3: "Up", 0: "Left to right", 1: "Right to left"}),
     5: ("Ripple", "A ring spreading out from the key you press.", {}),
-    6: ("Starlight", "Random keys twinkle like stars and fade.", {}),
-    7: ("Steady Flow", "Colours flow across the keys.", {0: "Zigzag", 1: "Bounce back"}),
-    8: ("Shadows", "The key you press lights up and slowly fades.", {}),
-    9: ("Converge", "Light gathers towards the centre.", {}),
+    6: ("Stars Twinkle", "Random keys twinkle like stars and fade.", {}),
+    7: ("Steady Stream", "Colours flow across the keys.", {0: "Zigzag", 1: "Bounce back"}),
+    8: ("Like Shadows", "The key you press lights up and slowly fades.", {}),
+    9: ("Converage", "Light gathers towards the centre.", {}),
     10: ("Sine Wave", "A wave curling its way across the keyboard.", {}),
-    11: ("Flowing River", "Light flows from the centre to the edges or back. The keyboard's factory setting.",
+    11: ("Flowing Spring", "Light flows from the centre to the edges or back. The keyboard's factory setting.",
          {0: "Outward", 1: "Inward"}),
-    12: ("Blooming Flowers", "Flowers of light opening and closing across the keyboard.",
+    12: ("Flowers Blooming", "Flowers of light opening and closing across the keyboard.",
          {0: "To the right", 1: "To the left"}),
     14: ("Laser", "A line of light shoots out from the key you press.", {}),
-    15: ("Peak Spin", "Light circling around the keyboard.", {0: "Counter-clockwise", 1: "Clockwise"}),
-    16: ("Slanted Rain", "Drops of light falling diagonally.", {}),
-    17: ("Raindrops", "Drops of light falling from the top.", {}),
+    15: ("Peak Turn", "Light circling around the keyboard.", {0: "Counter-clockwise", 1: "Clockwise"}),
+    16: ("Inclined Rain", "Drops of light falling diagonally.", {}),
+    17: ("Raindrop", "Drops of light falling from the top.", {}),
     18: ("Meteor", "Meteors sliding across the keyboard.", {}),
-    19: ("Light Trail", "All keys lit; the key you press goes dark briefly and you leave a trail as you type.", {}),
-    23: ("Northern Lights", "Colours rippling like the aurora.", {}),
-    24: ("Infinity", "Light tracing an infinity sign.", {0: "Right", 1: "Left"}),
+    19: ("Light Trace", "All keys lit; the key you press goes dark briefly and you leave a trail as you type.", {}),
+    23: ("Aurora", "Colours rippling like the aurora.", {}),
+    24: ("Endless", "Light tracing an infinity sign.", {0: "Right", 1: "Left"}),
 }
 
 SLED_MODES_EN = {0: "Off", 1: "Always On", 2: "Breathing", 3: "Neon", 4: "Wave", 5: "Steady Flow"}
@@ -56,6 +56,10 @@ SLED_SUBS_EN = {4: [(0, "Right"), (1, "Left"), (2, "Down"), (3, "Up")],
                 5: [(0, "Zigzag"), (1, "Bounce back")]}
 
 GROUPS_EN = {"tepki": "Reactive", "kendi": "Ambient"}
+
+
+# Cloud Driver'daki sıra (efekt listesi bu sırayla gösterilir)
+CLOUD_ORDER = [1, 2, 18, 5, 23, 17, 9, 7, 3, 4, 6, 8, 10, 11, 12, 14, 15, 16, 19, 24, 13, 20, 22, 21]
 
 
 def effect_name(key):

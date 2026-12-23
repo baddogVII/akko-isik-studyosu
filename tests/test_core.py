@@ -686,12 +686,12 @@ def test_ui_command_queue_coalesces_and_applies(tmp_path):
     c = Controller(e, str(tmp_path / "s.json"))
     q = UI.CommandQueue(c)
     q.push(UI.SelectEffect("ates"))
-    for v in (60, 90, 140):                             # sürgü sürüklenirken yalnızca son değer gider
+    for v in (1, 4, 3):                                 # sürgü sürüklenirken yalnızca son değer gider
         q.push(UI.SetSpeed(v))
     q.push(UI.SetColor("#f5b700"))
     assert len(q) == 3 and q.flush() == 3
     st = UI.inspector_state(c)
-    assert st.effect == "ates" and st.name == "Fire" and st.speed.value == 140 and st.color == "#f5b700"
+    assert st.effect == "ates" and st.name == "Fire" and st.speed.value == 3 and st.speed.text == "3 / 4" and st.color == "#f5b700"
     q.push(UI.SelectEffect("akko_4"))
     q.push(UI.SetSubMode(3))
     q.push(UI.SetColor(None))
@@ -806,3 +806,25 @@ def test_old_settings_become_default_profile(tmp_path):
     p.write_text(json.dumps({"schema": 4, "effect": "ates"}), encoding="utf-8")
     s = S.load(str(p))
     assert s["profile"] == "Default" and s["profiles"]["Default"]["effect"] == "ates"
+
+
+def test_custom_effect_levels_match_keyboard(tmp_path):
+    from akko_isik.ui import state as UI
+    e = Engine(protocol.FakeHid(), S.defaults(), demo=True)
+    c = Controller(e, str(tmp_path / "s.json"))
+    q = UI.CommandQueue(c)
+    q.push(UI.SelectEffect("nefes"))
+    q.flush()
+    st = UI.inspector_state(c)
+    assert (st.speed.value, st.brightness.value) == (2, 4)               # varsayılanlar
+    for lv in (1, 2, 3, 4):                                              # kademe = klavyenin hızı/parlaklığı
+        q.push(UI.SetSpeed(lv))
+        q.push(UI.SetBrightness(lv))
+        q.flush()
+        _, _, _, params, _, _ = e._compute(e.kb_lane, e.kb_akko, c.settings, "nefes", 0.03, [], 0.0)
+        assert params[0] == 2 and params[1] == 4 - lv and params[2] == lv
+    c.update({"per": {"ates": {"speed": 1.3, "intensity": 0.75}}})        # eski serbest değer: en yakın kademe
+    q.push(UI.SelectEffect("ates"))
+    q.flush()
+    st = UI.inspector_state(c)
+    assert (st.speed.value, st.brightness.value) == (2, 3)

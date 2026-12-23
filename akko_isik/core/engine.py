@@ -271,7 +271,7 @@ class Engine(threading.Thread):
             sp = cfg["speed"]                               # 0.3..1..2.5 -> klavyenin 0..2..4 hızı
             ui = round((sp - 0.3) / 0.7 * 2) if sp < 1 else 2 + round((sp - 1) / 1.5 * 2)
             it = {"speed": max(0, min(4, ui)),
-                  "bright": max(1, min(4, round(cfg["intensity"] * 4))),
+                  "bright": max(1, min(4, round((cfg["intensity"] - 0.2) / 0.2))),   # 0.4/0.6/0.8/1.0 -> 1..4
                   "isilti": rgb is None, "color": _hex(rgb) if rgb else "#ffffff", "sub": fw[1]}
             pixels = akko_sim.step(fw[0], it, now, dt, [])
             opt = (fw[1] << 4) | (0x08 if rgb else 0x07)

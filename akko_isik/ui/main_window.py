@@ -450,7 +450,7 @@ class MainWindow(UpdateMixin, QMainWindow):
     def _slider_moved(self, val, out, cmd):
         st = self._insp
         if st is not None:
-            out.setText("%d / 4" % val if st.section == "akko" else "%d%%" % val)
+            out.setText("%d / 4" % val)
         self.bridge.send(cmd(val))
 
     def confirm_reset_all(self):

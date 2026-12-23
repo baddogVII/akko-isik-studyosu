@@ -102,9 +102,9 @@ class CommandQueue:
                 per = {k: dict(x) for k, x in (v.get("per") or {}).items()}
                 item = dict(per.get(key, {}))
                 if isinstance(cmd, SetSpeed):
-                    item["speed"] = cmd.value / 100.0
+                    item["speed"] = SPEED_LEVELS[_level(cmd.value) - 1]
                 elif isinstance(cmd, SetBrightness):
-                    item["intensity"] = cmd.value / 100.0
+                    item["intensity"] = BRIGHT_LEVELS[_level(cmd.value) - 1]
                 else:
                     item["anim"] = cmd.value
                 per[key] = item
@@ -149,8 +149,19 @@ class InspectorState:
     cycle_label: str = "Cycle"
 
 
-def _pct(v):
-    return "%d%%" % v
+# EclypseRGB efektlerinin hız ve parlaklığı AkkoRGB gibi 1..4 kademe. Motorun değerleri: hız çarpanı ve yoğunluk.
+# Klavyenin kendi modunu kullanan efektlerde bu kademeler klavyenin 1..4 hız/parlaklığına denk gelir.
+SPEED_LEVELS = (0.5, 1.0, 1.75, 2.5)          # 2 = varsayılan (1.0)
+BRIGHT_LEVELS = (0.4, 0.6, 0.8, 1.0)          # 4 = varsayılan (1.0)
+
+
+def _level(v):
+    return max(1, min(4, int(v)))
+
+
+def _nearest(levels, value):
+    """Kayıtlı değere (eski sürümlerin serbest değerleri dahil) en yakın kademe (1..4)."""
+    return 1 + min(range(4), key=lambda i: abs(levels[i] - float(value)))
 
 
 def inspector_state(controller):
@@ -180,11 +191,11 @@ def inspector_state(controller):
             "The keyboard cycles the colours itself; the preview cycle is a representation." if cur == CYCLE else
             "Bars are drawn in this single colour." if cur else
             "The keyboard picks its own colours; preview colours are a representation.")
-    sp, it_ = int(round(cfg["speed"] * 100)), int(round(cfg["intensity"] * 100))
+    sp, it_ = _nearest(SPEED_LEVELS, cfg["speed"]), _nearest(BRIGHT_LEVELS, cfg["intensity"])
     anims = tuple((a, EN.ANIMS_EN.get(a, n)) for a, n in (EFFECT_ANIMS.get(key) or []))
     return InspectorState(
         effect=key, name=EN.effect_name(key), desc=EN.effect_desc(key), section="custom",
-        speed=Slider(sp, 30, 250, _pct(sp)), brightness=Slider(it_, 40, 150, _pct(it_)),
+        speed=Slider(sp, 1, 4, "%d / 4" % sp), brightness=Slider(it_, 1, 4, "%d / 4" % it_),
         color_kinds=kinds, color=cur, color_note=note if kinds else "",
         anims=anims, anim=cfg.get("anim") or (anims[0][0] if anims else ""),
         cycle_label="New colour each breath" if kind == "live" else "Cycle")

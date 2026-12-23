@@ -182,11 +182,11 @@ def kesisme_pixels(bands, rgb=(0, 255, 0)):
 
 
 def rows_to_bands(rows):
-    """Ayrı alt modu için 6 satır genişliği (0..6) -> 12 bant (satır başına iki bant, ikisi de aynı)."""
+    """Ayrı alt modu için 6 satır seviyesi (0..6) -> 12 bant. Satırın yalnızca ilk bandı kullanılır: iki bant
+    birden açılınca satırlar neredeyse uçtan uca yanıyor (gerçek klavye)."""
     out = []
     for w in list(rows)[:6]:
-        v = max(0, min(MAXLV, int(round(w))))
-        out += [v, v]
+        out += [max(0, min(MAXLV, int(round(w)))), 0]
     return out
 
 
@@ -201,7 +201,7 @@ def ayri_pixels(bands, rgb):
         if 2 * r + 1 >= len(bands):
             continue
         keys = sorted(keys, key=lambda k: k["x"])
-        n = round(len(keys) * max(bands[2 * r], bands[2 * r + 1]) / MAXLV)
+        n = min(len(keys), 2 * max(0, bands[2 * r] - 1))          # seviye başına iki yana birer tuş (varsayım)
         start = (len(keys) - n) // 2
         for k in keys[start:start + n]:
             out[k["i"]] = rgb

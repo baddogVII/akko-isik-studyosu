@@ -678,8 +678,8 @@ def test_heart_beats_in_ayri_sub_mode():
     rest, beat = k.frame(0.7, 0.03), k.frame(0.0, 0.03)
     assert beat == KalpAtisi.SHAPE and all(r <= b for r, b in zip(rest, beat))
     from akko_isik.core.engine import rows_to_bands
-    assert rows_to_bands(beat) == [4, 4, 5, 5, 4, 4, 3, 3, 1, 1, 0, 0]
-    assert rows_to_bands(rest)[2] == 4 and rows_to_bands(rest)[0] == 3          # dinlenirken de üstü geniş
+    assert rows_to_bands(beat) == [3, 0, 4, 0, 4, 0, 3, 0, 2, 0, 0, 0]           # tek bant
+    assert rows_to_bands(rest) == [2, 0, 3, 0, 3, 0, 2, 0, 1, 0, 0, 0]
 
 
 def test_hourglass_moves_sand_and_turns():

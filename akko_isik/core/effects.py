@@ -360,16 +360,18 @@ class Matrix(Effect):
 class KalpAtisi(Effect):
     """Klavyenin ortasında çift vuruşla atan kalp (Ayrı alt modu: her satır ortadan iki yana açılır)."""
     ROWS = True
-    SHAPE = [4, 5, 4, 3, 1, 0]        # satır genişlikleri, üstten alta: geniş üst, Z-X-C sırasında sivri uç
-                                      # (en geniş satır ortada olunca elmasa benziyordu)
+    # Satır seviyeleri, üstten alta (F sırası .. boşluk sırası). Klavye seviye başına ortadan iki yana birer tuş
+    # açıyor sayıldı: seviye L -> 2*(L-1) tuş. SHAPE vuruşta (4, 6, 6, 4, 2, 0 tuş), REST dinlenirken.
+    # Gerçek klavye: iki bant birden gönderilince kalp neredeyse bütün klavyeyi kaplıyordu; artık tek bant.
+    SHAPE = [3, 4, 4, 3, 2, 0]
+    REST = [2, 3, 3, 2, 1, 0]
     PERIOD = 1.1                      # bir nabız (saniye, hız 1'de)
 
     def frame(self, t, dt):
         ph = t % self.PERIOD
         beat = max(math.exp(-((ph - 0.0) / 0.07) ** 2), math.exp(-((ph - self.PERIOD) / 0.07) ** 2),
                    0.8 * math.exp(-((ph - 0.28) / 0.07) ** 2))          # "güm" ve biraz zayıf ikinci "güm"
-        k = 0.75 + 0.25 * beat                                         # dinlenirken de kalp, vuruşta biraz büyür
-        return [w * k for w in self.SHAPE]
+        return [r + (s - r) * beat for r, s in zip(self.REST, self.SHAPE)]   # dinlenirken küçük kalp, vuruşta büyür
 
 
 class KumSaati(Effect):

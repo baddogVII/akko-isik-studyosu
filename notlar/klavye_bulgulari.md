@@ -104,4 +104,7 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
   ortadan iki yana açıldığından ortalanmış şekiller çizilebiliyor. Satır başına iki bant aynı değerle gönderiliyor.
 - Gerçek klavye (0.0.7previewbeta): en geniş satırlar ortadayken (`4 6 6 4 2 1`) kalp elmasa benzedi; DNA beğenilmedi,
   kaldırıldı. Kalp `4 5 4 3 1 0` yapıldı (geniş üst, sivri alt), dinlenirken %75 boy.
+- Gerçek klavye fotoğrafı (`4 5 4 3 1 0`, satır başına iki bant aynı değerle): kalp neredeyse bütün klavyeyi kapladı
+  (F1–F12, rakam sırası, Q ve A sıraları uçtan uca, Shift sırası da geniş). İki bant birlikte çok geniş açıyor.
+  Artık yalnızca ilk bant gönderiliyor; seviye L için 2*(L-1) tuş varsayıldı (ölçülmedi). Kalp `3 4 4 3 2 0`.
 - Sınır: satır tek parça açıldığı için kalbin üstündeki çentik çizilemiyor. Seviye başına kaç tuş açıldığı ölçülmedi.

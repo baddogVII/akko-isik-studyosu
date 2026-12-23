@@ -99,12 +99,11 @@ Kaynak: firmware analiz oturumunun özeti (sharkfin v0.13.6, YC3121 veri sayfas�
 - Kullanıcı gözlemi: tek renkte bilinen hâl (alt mod 0) soldan sağa kayıyor.
 - Uygulamaya alt mod olarak eklendi: 0 "Sağa doğru", 1 "Sola doğru". Alt mod 1 tek renkte klavyede henüz gözlenmedi.
 
-## Ayrı alt moduyla şekil çizme (0.0.7previewbeta)
-- Kalp atışı efekti müzik modunun Ayrı alt modunu kullanıyor (`07 14 04 04 14 R G B`): 6 satırın her biri
-  ortadan iki yana açıldığından ortalanmış şekiller çizilebiliyor. Satır başına iki bant aynı değerle gönderiliyor.
-- Gerçek klavye (0.0.7previewbeta): en geniş satırlar ortadayken (`4 6 6 4 2 1`) kalp elmasa benzedi; DNA beğenilmedi,
-  kaldırıldı. Kalp `4 5 4 3 1 0` yapıldı (geniş üst, sivri alt), dinlenirken %75 boy.
-- Gerçek klavye fotoğrafı (`4 5 4 3 1 0`, satır başına iki bant aynı değerle): kalp neredeyse bütün klavyeyi kapladı
-  (F1–F12, rakam sırası, Q ve A sıraları uçtan uca, Shift sırası da geniş). İki bant birlikte çok geniş açıyor.
-  Artık yalnızca ilk bant gönderiliyor; seviye L için 2*(L-1) tuş varsayıldı (ölçülmedi). Kalp `3 4 4 3 2 0`.
-- Sınır: satır tek parça açıldığı için kalbin üstündeki çentik çizilemiyor. Seviye başına kaç tuş açıldığı ölçülmedi.
+## Ayrı alt moduyla şekil çizme denemesi (0.0.7previewbeta, iptal edildi)
+Kalp atışı ve DNA efektleri müzik modunun Ayrı alt modunu kullandı (`07 14 04 04 14 R G B`, satır başına 2 bant).
+Kullanıcı ikisini de iptal etti; kod kaldırıldı. Öğrenilenler (gerçek klavye fotoğrafları):
+- Satır seviyeleri `4 6 6 4 2 1` (iki bant aynı değerle): kalp elmasa benzedi.
+- `4 5 4 3 1 0` (iki bant aynı değerle): neredeyse bütün klavye yandı (F1–F12, rakam, Q, A sıraları uçtan uca,
+  Shift sırası geniş). İki bant birlikte çok geniş açıyor.
+- Tek bant `3 4 4 3 2 0` denendi; sonuç gözlenmeden iptal edildi. Seviye başına kaç tuş açıldığı hâlâ ölçülmedi.
+- Satır ortadan tek parça açıldığı için çentikli şekiller (kalbin üstü) çizilemez.

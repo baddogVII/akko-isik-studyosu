@@ -19,9 +19,9 @@ SIM_KEYS = ("effect", "per", "colors", "akko")                 # simülasyonda d
 EFFECT_DEFAULT = {"speed": 1.0, "intensity": 1.0}
 LIMITS = {"speed": (0.3, 2.5), "intensity": (0.4, 1.5)}
 DEFAULT_COLORS = {"renk_dongusu": CYCLE, "nefes": "#18d6e0", "ates": "#ff4a1c", "okyanus": "#2f7bff",
-                  "matrix": "#00ff41", "kalp": "#ff1a3c", "kum_saati": "#ffb03a"}
+                  "matrix": "#00ff41", "kum_saati": "#ffb03a"}
 SCHEMA = 4              # ayar dosyası biçimi: 1 = 0.0.1a, (yok) = 0.0.2a, 2 = 0.0.3a, 3 = 0.0.5a (Matrix yağmuru),
-                        # 4 = kalp atışı ve kum saati'nin varsayılan renkleri
+                        # 4 = kum saati'nin varsayılan rengi
 
 DEFAULTS = {
     "schema": SCHEMA, "effect": "gokkusagi", "enabled": True,
@@ -132,8 +132,7 @@ def load(path):
     if old < 3:
         s["colors"].setdefault("matrix", DEFAULT_COLORS["matrix"])     # 0.0.5a: yeni efekt, varsayılan rengiyle
     if old < 4:
-        for k in ("kalp", "kum_saati"):                                  # yeni efektler, varsayılan renkleriyle
-            s["colors"].setdefault(k, DEFAULT_COLORS[k])
+        s["colors"].setdefault("kum_saati", DEFAULT_COLORS["kum_saati"])   # yeni efekt, varsayılan rengiyle
     s["schema"] = SCHEMA
     return s
 

@@ -17,8 +17,6 @@ class Effect:
     ANIMS = []          # [(anahtar, ad)] — birden çok animasyonu olan efektler için; ilki varsayılan
     LIVE = False        # True: bütün klavye tek renk, hızlı renk komutuyla (0x0E) çizilir; live() kullanılır
     COLORS = "all"      # renk seçenekleri: "all", "live" (renk döngüsü + tek renk), "none"
-    ROWS = False        # True: frame() 16 sütun yerine 6 satır genişliği döndürür (üstten alta, 0..6); klavyenin
-                        # müzik modu Ayrı alt modunda satırlar ortadan iki yana açılır (ortalanmış şekiller)
     cfg = {}            # motor her karede efektin ayarlarını (hız, yoğunluk, anim) buraya koyar
 
     def __init__(self):
@@ -357,23 +355,6 @@ class Matrix(Effect):
         return h
 
 
-class KalpAtisi(Effect):
-    """Klavyenin ortasında çift vuruşla atan kalp (Ayrı alt modu: her satır ortadan iki yana açılır)."""
-    ROWS = True
-    # Satır seviyeleri, üstten alta (F sırası .. boşluk sırası). Klavye seviye başına ortadan iki yana birer tuş
-    # açıyor sayıldı: seviye L -> 2*(L-1) tuş. SHAPE vuruşta (4, 6, 6, 4, 2, 0 tuş), REST dinlenirken.
-    # Gerçek klavye: iki bant birden gönderilince kalp neredeyse bütün klavyeyi kaplıyordu; artık tek bant.
-    SHAPE = [3, 4, 4, 3, 2, 0]
-    REST = [2, 3, 3, 2, 1, 0]
-    PERIOD = 1.1                      # bir nabız (saniye, hız 1'de)
-
-    def frame(self, t, dt):
-        ph = t % self.PERIOD
-        beat = max(math.exp(-((ph - 0.0) / 0.07) ** 2), math.exp(-((ph - self.PERIOD) / 0.07) ** 2),
-                   0.8 * math.exp(-((ph - 0.28) / 0.07) ** 2))          # "güm" ve biraz zayıf ikinci "güm"
-        return [r + (s - r) * beat for r, s in zip(self.REST, self.SHAPE)]   # dinlenirken küçük kalp, vuruşta büyür
-
-
 class KumSaati(Effect):
     """Kum saati yatırılmış gibi: sol yarıdaki ışık ortadan akıp sağ yarıda yığılır, sonra tersine döner."""
     FLOW = 6.0            # bir yönde akış süresi (saniye, hız 1'de)
@@ -471,7 +452,6 @@ EFFECTS = [
     ("bloklar", "Yığılan bloklar", "Bloklar düşüp birikir, dolan satır silinir.",
      Bloklar, "kendi"),
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
-    ("kalp", "Kalp atışı", "Klavyenin ortasında çift vuruşla atan bir kalp.", KalpAtisi, "kendi"),
     ("kum_saati", "Kum saati", "Işık sol yarıdan ortadan akıp sağda yığılır, dolunca tersine döner.", KumSaati, "kendi"),
     ("matrix", "Matrix yağmuru", "Sütunlar bir anda yanar, ışık yukarıdan aşağı akarak söner; yeşil kod yağmuru gibi.",
      Matrix, "kendi"),

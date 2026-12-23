@@ -10,7 +10,7 @@ from . import settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
 from .akko_sim import AkkoSim
 from .effects import EFFECTS, MAXLV
-from .protocol import COLS, CYCLE, OPT_AYRI, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
+from .protocol import COLS, CYCLE, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
 from .winsys import get_autostart, idle_seconds, set_autostart
 
 log = logging.getLogger("akko")
@@ -181,33 +181,6 @@ def kesisme_pixels(bands, rgb=(0, 255, 0)):
     return out
 
 
-def rows_to_bands(rows):
-    """Ayrı alt modu için 6 satır seviyesi (0..6) -> 12 bant. Satırın yalnızca ilk bandı kullanılır: iki bant
-    birden açılınca satırlar neredeyse uçtan uca yanıyor (gerçek klavye)."""
-    out = []
-    for w in list(rows)[:6]:
-        out += [max(0, min(MAXLV, int(round(w)))), 0]
-    return out
-
-
-def ayri_pixels(bands, rgb):
-    """Ekrandaki temsili görüntü (Ayrı): her satır ortadan iki yana, genişliğiyle orantılı açılır."""
-    from .layout import KEYS
-    rows = {}
-    for k in KEYS:
-        rows.setdefault(k["r"], []).append(k)
-    out = [(0, 0, 0)] * len(KEYS)
-    for r, keys in rows.items():
-        if 2 * r + 1 >= len(bands):
-            continue
-        keys = sorted(keys, key=lambda k: k["x"])
-        n = min(len(keys), 2 * max(0, bands[2 * r] - 1))          # seviye başına iki yana birer tuş (varsayım)
-        start = (len(keys) - n) // 2
-        for k in keys[start:start + n]:
-            out[k["i"]] = rgb
-    return out
-
-
 def fast_test_color(t):
     """Hızlı renk testinde t saniyedeki renk; test bittiyse None."""
     if t < 6:
@@ -300,12 +273,6 @@ class Engine(threading.Thread):
         if rgb is not None:                                 # bütün klavye tek renk (0x0E)
             return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb, None
         hex_ = lane.override() or stored
-        if lane.effects[key].ROWS:                          # ortalanmış şekil: müzik modu, Ayrı alt modu
-            bands = rows_to_bands(cols)
-            mode = color_mode(hex_)
-            shown = mode if isinstance(mode, tuple) else (255, 60, 60)
-            return ([MAXLV] * COLS, hex_, ayri_pixels(bands, shown), music_params(mode, option=OPT_AYRI), None,
-                    bands)
         return cols, hex_, None, music_params(color_mode(hex_)), None, None
 
     def _sled_restore_now(self):

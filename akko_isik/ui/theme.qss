@@ -107,3 +107,11 @@ QMenu::item { padding: 5px 22px 5px 22px; border-radius: 4px; }
 QMenu::item:selected { background: @bg_elevated; color: @accent_primary; }
 QMenu::separator { height: 1px; background: @border_subtle; margin: 4px 8px; }
 QToolTip { background: @bg_elevated; color: @text_primary; border: 1px solid @border_subtle; }
+
+/* Çerçevesiz pencerenin başlık şeridi */
+QWidget#titleBar { background: @bg_surface; border-bottom: 1px solid @border_subtle; }
+QLabel#titleText { color: @text_secondary; font-size: 9pt; }
+QPushButton#winBtn, QPushButton#winClose { background: transparent; border: none; border-radius: 0;
+    color: @text_secondary; font-size: 10pt; padding: 0; }
+QPushButton#winBtn:hover { background: @bg_elevated; color: @text_primary; }
+QPushButton#winClose:hover { background: #C42B1C; color: #FFFFFF; }

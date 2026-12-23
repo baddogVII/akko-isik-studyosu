@@ -14,6 +14,7 @@ from ..core.settings import CYCLE
 from ..core.winsys import SystemLoad
 from . import state as UI, strings_en as EN, theme, tokens
 from .bridge import Bridge
+from .frameless import EdgeResizer, TitleBar
 from .keyboard_view import KeyboardView
 from .side_light import SideLightPanel
 from .updates import UpdateMixin
@@ -67,10 +68,12 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.bridge.inspector_changed.connect(self._apply_inspector)
         self._load = SystemLoad()
         self.setWindowTitle(APP_TITLE)
+        self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint)   # Windows çerçevesi yok, kendi başlığımız var
         self.setWindowIcon(theme.app_icon())
         self.resize(1320, 820)
         self.setMinimumSize(980, 600)
         self._build()
+        self._resizer = EdgeResizer(self)
         self.timer = QTimer(self, interval=33)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
@@ -85,9 +88,17 @@ class MainWindow(UpdateMixin, QMainWindow):
 
     # ================================================================== yapı
     def _build(self):
+        outer = QWidget()
+        outer.setObjectName("canvas")
+        self.setCentralWidget(outer)
+        ov = QVBoxLayout(outer)
+        ov.setContentsMargins(0, 0, 0, 0)
+        ov.setSpacing(0)
+        self.titlebar = TitleBar(self, "")
+        ov.addWidget(self.titlebar)
         root = QWidget()
         root.setObjectName("canvas")
-        self.setCentralWidget(root)
+        ov.addWidget(root, 1)
         h = QHBoxLayout(root)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
@@ -529,6 +540,11 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.load_label.setText(" · ".join(parts) or "–")
 
     # ================================================================== pencere
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == ev.Type.WindowStateChange and hasattr(self, "titlebar"):
+            self.titlebar.sync()
+
     def show_and_raise(self):
         self.showNormal()
         self.raise_()

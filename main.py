@@ -1,4 +1,4 @@
-"""Akko Işık Stüdyosu başlatıcı."""
+"""Eclypse RGB başlatıcı."""
 import sys
 
 from akko_isik.app import main

@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from . import APP_NAME, APP_TITLE, LEGACY_APP_NAME, MAIN_APP_NAME, PREVIEW, __version__
 from .core import layout, settings as S
 from .core.engine import Controller, Engine
-from .core.winsys import IS_WIN, start_key_hook, start_power_watch
+from .core.winsys import IS_WIN, migrate_autostart, start_key_hook, start_power_watch
 from .ui import theme
 from .ui.main_window import MainWindow
 from .ui.tray import TrayController
@@ -164,11 +164,29 @@ def main(argv=None):
     # Tek kopya: zaten çalışıyorsa ona "göster" de ve çık
     if not shots and _signal_running(b"gizli" if a.gizli else b"goster"):
         return 0
-    server = None
+    # Klavyeyi başka bir kopyayla paylaşmamak için duraklatılacaklar: önizleme asıl uygulamayı (yeni ve eski adıyla),
+    # asıl uygulama ise eski adlı sürümü (0.0.6a ve öncesi, aynı anda açık kalmışsa) duraklatır.
+    others = () if shots else (MAIN_APP_NAME, LEGACY_APP_NAME) if PREVIEW else (LEGACY_APP_NAME,)
+    paused_others = [n for n in others if _signal_running(b"duraklat", n)]
+    for n in paused_others:
+        log.info("diğer kopya duraklatıldı (%s)", n)
+    servers = []
     if not shots:
-        QLocalServer.removeServer(_server_name())
-        server = QLocalServer()
-        server.listen(_server_name())
+        names = [_server_name()]
+        if not PREVIEW and LEGACY_APP_NAME not in paused_others:
+            # Eski adlı exe sonradan açılırsa bu kopyayı "zaten çalışıyor" görsün ve kapansın (klavye çakışmasın)
+            names.append(_server_name(LEGACY_APP_NAME))
+        for n in names:
+            QLocalServer.removeServer(n)
+            srv = QLocalServer()
+            if srv.listen(n):
+                servers.append(srv)
+        if not PREVIEW:
+            try:
+                if migrate_autostart(LEGACY_APP_NAME):      # eski adlı Windows başlangıç kaydı yeni ada taşınır
+                    log.info("Windows başlangıç kaydı yeni ada taşındı")
+            except Exception:
+                log.exception("başlangıç kaydı taşınamadı")
 
     hid_module = None
     if not (a.demo or shots) and IS_WIN:
@@ -213,9 +231,8 @@ def main(argv=None):
         log.info("kapanıyor")
         win.timer.stop()
         ctrl.shutdown()                     # motoru durdurur, klavyeyi eski ışığına döndürür
-        if PREVIEW and not shots:
-            for name in (MAIN_APP_NAME, LEGACY_APP_NAME):   # asıl uygulama klavyeyi geri alsın (eski adıyla da)
-                _signal_running(b"devam", name)
+        for name in paused_others:                   # duraklatılan kopya klavyeyi geri alsın
+            _signal_running(b"devam", name)
         if hasattr(win, "tray"):
             win.tray.hide()
         app.quit()
@@ -224,7 +241,7 @@ def main(argv=None):
     app.aboutToQuit.connect(lambda: ctrl.shutdown() if not quitting["done"] else None)
     app.commitDataRequest.connect(lambda _m: quit_app())       # Windows oturumu kapanırken
 
-    if server is not None:
+    def make_handler(server):
         def on_conn():
             sock = server.nextPendingConnection()
             sock.waitForReadyRead(300)
@@ -235,12 +252,10 @@ def main(argv=None):
                 engine.paused = False
             elif msg != b"gizli":
                 win.show_and_raise()
-        server.newConnection.connect(on_conn)
+        return on_conn
 
-    if PREVIEW and not shots:
-        for name in (MAIN_APP_NAME, LEGACY_APP_NAME):       # 0.0.6a ve öncesi eski adla çalışır
-            if _signal_running(b"duraklat", name):
-                log.info("asıl uygulama duraklatıldı (%s)", name)
+    for srv in servers:
+        srv.newConnection.connect(make_handler(srv))
     if background:
         win.tray = TrayController(app, win, ctrl)
     engine.start()

@@ -31,4 +31,14 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
   `git fetch --depth=1 origin ci-ekran && git archive FETCH_HEAD | tar -x -C <klasör>`.
 - Bu ortamdan etiket gönderimi ve uzak dal silme bağlantıda kesiliyor; etiketi CI oluşturur.
 - `gh api` ile okuma çalışır (örneğin çalışma durumu), `gh auth` yoktur.
+
+## Ad değişikliği (Akko Işık Stüdyosu -> Eclypse RGB)
+- Uygulama adı `EclypseRGB`, eski ad `LEGACY_APP_NAME = "AkkoIsikStudyosu"` (`akko_isik/__init__.py`). Python paketi `akko_isik` kalır.
+- Ayarlar ilk açılışta `%APPDATA%\AkkoIsikStudyosu` içinden `%APPDATA%\EclypseRGB`'ye kopyalanır (`settings.py`).
+- Eski adlı Windows başlangıç kaydı silinir, açıksa yeni adla yazılır (`winsys.migrate_autostart`).
+- Tek kopya: uygulama eski adın kilidini de dinler; eski exe açıksa onu duraklatır (`app.py`).
+- CI her sürümde exe'yi iki adla yayınlar (`EclypseRGB.exe` ve geçiş için `AkkoIsikStudyosu.exe`, ikisinin `.sha256`'sı).
+  0.0.6a ve öncesi yalnızca eski adı arar. Eski kurulum kalmayınca eski ad derle.yml'den kaldırılabilir.
+- Güncelleyici iki depo adını da kabul eder (`REPOS`: `REPO` ve `REPO_NEW`). **Depo adı, kullanıcı onay vermeden
+  değiştirilmez.** Ad değişince önce bu sürüm yayınlanmış olmalı; sonra `REPO` yeni ada çevrilir.
 - Uzun Qt tek atımlık zamanlayıcıları kabadır; deneme senaryosu adımları zincirlenir (`app.py`).

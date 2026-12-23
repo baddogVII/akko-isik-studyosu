@@ -2,7 +2,7 @@
 
 # Akko 5075B Plus (ISO UK): technical reference
 
-What we know about this keyboard's stock firmware, collected while building Akko Light Studio.
+What we know about this keyboard's stock firmware, collected while building Eclypse RGB (formerly Akko Light Studio).
 Everything marked **verified** was seen on a real keyboard. Everything else comes from Akko Cloud Driver's code,
 the official firmware file or public sources, and is marked as such.
 
@@ -76,7 +76,7 @@ The firmware file is not included in this repository. Get it from Akko.
 
 Firmware numbers differ from the order of Cloud Driver's list. Verified one by one with USB captures.
 
-| No. | Cloud Driver (English) | Akko Light Studio (Turkish) | Play modes (option high nibble) |
+| No. | Cloud Driver (English) | Old Turkish name (Akko Light Studio) | Play modes (option high nibble) |
 |---|---|---|---|
 | 1 | Always On | Her Zaman Açık | — |
 | 2 | Breath | Nefes | — |

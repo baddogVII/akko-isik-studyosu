@@ -457,6 +457,7 @@ def test_update_only_from_this_repo(tmp_path, monkeypatch):
         with pytest.raises(OSError, match="güvenilir"):
             updater.download(bad, opener=lambda *a, **k: pytest.fail("indirmeye başlamamalı"))
     assert updater.allowed_url(good)
+    assert updater.allowed_url("https://github.com/%s/releases/download/v1/EclypseRGB.exe" % updater.REPOS[1])
     with pytest.raises(OSError, match="güvenilir"):
         updater.download(good, sha256_url="https://kotu.example/s", opener=lambda *a, **k: pytest.fail("x"))
     assert os.listdir(tmp_path) == []
@@ -864,3 +865,29 @@ def test_music_effect_idle_and_level_meter(tmp_path, monkeypatch):
     e = Engine(protocol.FakeHid(), S.clean({"effect": "muzik", "per": {"muzik": {"anim": "seviye"}}}), demo=True)
     *_, params, live, bands = e._compute(e.kb_lane, e.kb_akko, e.settings, "muzik", 0.03, [], 0.0)
     assert params[0] == 20 and params[3] >> 4 == 2 and len(bands) == 12
+
+
+def test_update_finds_new_or_legacy_asset_name():
+    def rel(names):
+        return [{"tag_name": "v9.0.0", "assets": [{"name": n, "browser_download_url": "u:" + n} for n in names]}]
+    r = updater.latest_release(lambda u: rel(["AkkoIsikStudyosu.exe", "AkkoIsikStudyosu.exe.sha256"]))
+    assert r["asset_url"] == "u:AkkoIsikStudyosu.exe" and r["sha256_url"] == "u:AkkoIsikStudyosu.exe.sha256"
+    r = updater.latest_release(lambda u: rel(["AkkoIsikStudyosu.exe", "EclypseRGB.exe", "EclypseRGB.exe.sha256",
+                                              "AkkoIsikStudyosu.exe.sha256"]))
+    assert r["asset_url"] == "u:EclypseRGB.exe" and r["sha256_url"] == "u:EclypseRGB.exe.sha256"
+
+
+def test_ci_publishes_both_exe_names():
+    y = open(os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "derle.yml"), encoding="utf-8").read()
+    for n in ("EclypseRGB.exe", "EclypseRGB.exe.sha256", "AkkoIsikStudyosu.exe", "AkkoIsikStudyosu.exe.sha256"):
+        assert "dist/" + n in y
+
+
+def test_settings_copied_from_legacy_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    (tmp_path / "AkkoIsikStudyosu").mkdir()
+    (tmp_path / "AkkoIsikStudyosu" / "ayarlar.json").write_text('{"effect": "ates"}', encoding="utf-8")
+    d = S.app_dir()
+    assert os.path.basename(d) == "EclypseRGB"
+    assert '"ates"' in open(os.path.join(d, "ayarlar.json"), encoding="utf-8").read()
+    assert (tmp_path / "AkkoIsikStudyosu" / "ayarlar.json").exists()      # eski klasör silinmez

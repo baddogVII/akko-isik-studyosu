@@ -114,6 +114,10 @@ jobs:
           cd dist
           sha256sum EclypseRGB.exe | sed 's/ \*/  /' > EclypseRGB.exe.sha256
           cat EclypseRGB.exe.sha256
+          # Ad değişikliği geçişi: 0.0.6a ve öncesi güncellemeyi eski adla arar; aynı dosya eski adla da yayınlanır
+          cp EclypseRGB.exe AkkoIsikStudyosu.exe
+          sha256sum AkkoIsikStudyosu.exe | sed 's/ \*/  /' > AkkoIsikStudyosu.exe.sha256
+          cat AkkoIsikStudyosu.exe.sha256
 
       - name: Sürümü yayınla
         if: steps.surum.outputs.yayinla == 'true'
@@ -125,6 +129,8 @@ jobs:
           files: |
             dist/EclypseRGB.exe
             dist/EclypseRGB.exe.sha256
+            dist/AkkoIsikStudyosu.exe
+            dist/AkkoIsikStudyosu.exe.sha256
           body_path: surum_notlari/v${{ steps.surum.outputs.ver }}.md
           prerelease: ${{ steps.surum.outputs.on == 'true' }}
 
@@ -135,7 +141,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.surum.outputs.ver }}"
-          gh release upload "$TAG" dist/EclypseRGB.exe dist/EclypseRGB.exe.sha256 --clobber
+          gh release upload "$TAG" dist/EclypseRGB.exe dist/EclypseRGB.exe.sha256 \
+            dist/AkkoIsikStudyosu.exe dist/AkkoIsikStudyosu.exe.sha256 --clobber
           gh release edit "$TAG" --notes-file "surum_notlari/$TAG.md"
           git tag -f "$TAG" "$GITHUB_SHA"
           git push -f origin "refs/tags/$TAG"

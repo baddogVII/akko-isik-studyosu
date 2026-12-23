@@ -2,7 +2,7 @@
 
 # Akko 5075B Plus (ISO UK): teknik bilgiler
 
-Akko Işık Stüdyosu'nu geliştirirken bu klavyenin stok firmware'i hakkında öğrendiklerimiz.
+Eclypse RGB'yi (eski adı Akko Işık Stüdyosu) geliştirirken bu klavyenin stok firmware'i hakkında öğrendiklerimiz.
 **Doğrulandı** yazan her şey gerçek klavyede görüldü. Geri kalanı Akko Cloud Driver'ın kodundan, resmi firmware
 dosyasından ya da herkese açık kaynaklardan geliyor ve öyle belirtildi.
 
@@ -78,7 +78,7 @@ Firmware dosyası bu depoda yok. Akko'dan alınmalı.
 
 Firmware numaraları Cloud Driver'daki liste sırasıyla aynı değil. Hepsi USB kayıtlarıyla tek tek doğrulandı.
 
-| No | Cloud Driver (İngilizce) | Akko Işık Stüdyosu | Alt modlar (seçeneğin üst yarısı) |
+| No | Cloud Driver (İngilizce) | Eski Türkçe ad (Akko Işık Stüdyosu) | Alt modlar (seçeneğin üst yarısı) |
 |---|---|---|---|
 | 1 | Always On | Her Zaman Açık | — |
 | 2 | Breath | Nefes | — |

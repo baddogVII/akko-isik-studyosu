@@ -1,6 +1,8 @@
 **English** | [Türkçe](README.tr.md)
 
-# Akko Light Studio (Akko Işık Stüdyosu)
+# Eclypse RGB
+
+*Formerly Akko Işık Stüdyosu (Akko Light Studio).*
 
 [![Latest release](https://img.shields.io/github/v/release/baddogVII/akko-isik-studyosu?include_prereleases&label=release)](https://github.com/baddogVII/akko-isik-studyosu/releases)
 [![Downloads](https://img.shields.io/github/downloads/baddogVII/akko-isik-studyosu/total)](https://github.com/baddogVII/akko-isik-studyosu/releases)
@@ -10,11 +12,10 @@ A Windows app that drives the lighting of the **Akko 5075B Plus** keyboard (stoc
 reactive effects that follow your key presses, ambient animations, and all of the keyboard's own light modes,
 with a live on-screen preview.
 
-![Akko Light Studio: the Wave effect reacting to key presses](docs/img/ekran.png)
+![Eclypse RGB](docs/img/ekran.png)
 
 > **Disclaimer.** Unofficial project, not affiliated with or endorsed by Akko or RongYuan. It is based on
 > reverse engineering and comes with no warranty. It never modifies the keyboard's firmware.
-> The interface is currently in **Turkish** only.
 
 ## Supported keyboard
 
@@ -31,23 +32,24 @@ Other 5075B Plus variants (ANSI, ISO-DE, Nordic) may have different device IDs a
 Full technical details: [docs/KEYBOARD.md](docs/KEYBOARD.md).
 
 ## Installation
-1. Download the latest `AkkoIsikStudyosu.exe` from the [Releases](https://github.com/baddogVII/akko-isik-studyosu/releases) page.
+1. Download the latest `EclypseRGB.exe` from the [Releases](https://github.com/baddogVII/akko-isik-studyosu/releases) page.
 2. Quit Akko Cloud Driver completely, including its system tray icon. Both apps cannot use the keyboard at once.
 3. Connect the keyboard with its cable and run the exe. No installation is needed.
 
-Later updates come from inside the app: **Ayarlar > Güncelleme** (Settings > Update).
+Later updates come from inside the app: **Settings > Updates**.
 
 ## Features
-- An exact drawing of the keyboard with a live lighting preview
-- **CustomRGB:** 13 effects drawn by the app (ones that react to key presses and ones that run on their own);
-  speed, intensity, colour and animation per effect
-- **AkkoRGB:** the keyboard's own 19 light modes (play mode, Dazzle/colour, speed, brightness), each with an
-  on-screen animation that shows what it looks like
-- Simulation mode: try an effect on screen first, then apply it to the keyboard
-- Runs in the background from the system tray; pick effects from the tray; start with Windows
+- A drawing of the keyboard with a live lighting preview, in a dark, frameless window
+- **EclypseRGB:** 15 effects drawn by the app (reactive, ambient and music); speed and brightness in 4 levels,
+  colour (Dazzle, Cycle, Single) and animation per effect
+- **Music:** follows the sound your computer plays: equalizer, equalizer with bass hits, or a level meter.
+  It listens to any Windows output device (speakers, USB or Bluetooth headsets, HDMI); pick it in **Settings > Music**
+- **Custom:** paint each key its own colour and save it to the keyboard
+- **AkkoRGB:** the keyboard's own light modes, with the names Akko Cloud Driver uses
+- **Profiles:** save, load and switch complete setups, also from the system tray
+- Runs in the background from the system tray; start with Windows
 - Screen-saver effect while the computer is idle
 - In-app updates, downloaded only from this repository's releases and checked by SHA-256 fingerprint
-- **Ayarlar > Deneysel** (Settings > Experimental): tests for exploring the keyboard protocol
 
 ## Privacy and safety
 - **Key presses:** reactive effects need to know which key was pressed. The app only turns each key into a column
@@ -56,7 +58,9 @@ Later updates come from inside the app: **Ayarlar > Güncelleme** (Settings > Up
 - **Keyboard memory:** the keyboard stores its light mode setting in flash memory. The app writes it at most once
   per second and only when it changes. Effects are drawn live and are not saved to the keyboard.
 - **Firmware:** the app only sends documented lighting commands. It never sends update, erase or unknown commands.
-- When the app closes, the keyboard returns to the lighting it had before.
+- **Music:** the Music effect reads a copy of what your computer plays, only while that effect is on. The sound is
+  turned into 16 levels in memory and is never recorded, stored or sent anywhere.
+- When the app closes, the keyboard returns to the lighting it had before (a Custom pattern you applied stays).
 
 ## Troubleshooting
 - **"Keyboard not found":** quit Cloud Driver completely (tray icon too), use the USB cable, then restart the app.
@@ -68,41 +72,9 @@ Later updates come from inside the app: **Ayarlar > Güncelleme** (Settings > Up
   Ambient effects still work.
 - **Lights stay on an app effect after a crash:** start the app again and close it normally, or pick a light mode
   in Cloud Driver.
-- Settings and the log file (`log.txt`, at most 1 MB) are in `%APPDATA%\AkkoIsikStudyosu`.
+- Settings and the log file (`log.txt`, at most 1 MB) are in `%APPDATA%\EclypseRGB`
+  (settings from the old `%APPDATA%\AkkoIsikStudyosu` folder are copied there on first start).
   Include `log.txt` when you report a problem in [Issues](https://github.com/baddogVII/akko-isik-studyosu/issues).
-
-## Terms
-The app uses Turkish names. Akko Cloud Driver's English version calls them:
-
-| In the app (Turkish) | In Cloud Driver (English) |
-|---|---|
-| Işık modu | Light mode |
-| Alt mod | Play mode |
-| Işıltı | Dazzle |
-
-The keyboard's own light modes (AkkoRGB), with the names Cloud Driver uses:
-
-| In the app (Turkish) | In Cloud Driver (English) |
-|---|---|
-| Her Zaman Açık | Always On |
-| Nefes | Breath |
-| Neon | Neon |
-| Dalga | Wave |
-| Dalgalanma | Ripple |
-| Yıldız Parıltısı | Stars twinkle |
-| Sabit Akış | Steady Stream |
-| Gölgeler Gibi | Like Shadows |
-| Yakınlaşma | Converage |
-| Sinüs Dalgası | Sine Wave |
-| Akan Nehir | Flowing Spring |
-| Güne Açan Çiçekler | Flowers Blooming |
-| Lazer | Laser |
-| Zirve Dönüşü | Peak Turn |
-| Eğimli Yağmur | Inclined rain |
-| Yağmur Damlası | Raindrop |
-| Meteor | Meteor |
-| Kuzey Işıkları | Aurora |
-| Sonsuz | Endless |
 
 ## Development
 ```
@@ -113,7 +85,8 @@ python -m pytest tests    # core tests (no Qt needed)
 ```
 `akko_isik/core` does not depend on Qt (protocol, layout, effects, engine, settings, updates).
 `akko_isik/ui` is the PySide6 interface: `main_window.py` main window, `widgets.py` small building blocks,
-`updates.py` update section, `keyboard_view.py` keyboard drawing.
+`updates.py` update section, `keyboard_view.py` keyboard drawing, `paint_panel.py` Custom painting,
+`profile_panel.py` profiles, `tray.py` system tray. The Python package keeps its old name `akko_isik`.
 
 ## Acknowledgements
 - [sharkfin](https://github.com/dniminenn/sharkfin) documents the protocol of the same ROYUAN keyboard family;

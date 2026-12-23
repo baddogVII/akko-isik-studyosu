@@ -14,9 +14,11 @@ import shutil
 import urllib.parse
 import urllib.request
 
-from .. import REPO, __version__
+from .. import REPO, REPOS, __version__
 
 ASSET = "EclypseRGB.exe"
+LEGACY_ASSET = "AkkoIsikStudyosu.exe"   # 0.0.6a ve öncesi bu adı arar; geçiş süresince yeni adla birlikte yayınlanır
+ASSETS = (ASSET, LEGACY_ASSET)          # tercih sırası
 SUM_ASSET = ASSET + ".sha256"         # parmak izi (SHA-256); CI sürümle birlikte yayınlar
 _STAGES = {"a": 0, "b": 1, "rc": 2, "": 3}
 _RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(a|b|rc)?(\d*)$")
@@ -25,7 +27,8 @@ TMP_PREFIX = "EclypseRGB_"      # güncelleme dosyaları her seferinde bu adla b
 
 def allowed_url(url):
     """Güncelleme yalnızca bu deponun GitHub sürümlerinden (HTTPS) indirilir."""
-    return str(url or "").startswith("https://github.com/%s/releases/download/" % REPO)
+    u = str(url or "").lower()
+    return any(u.startswith("https://github.com/%s/releases/download/" % r.lower()) for r in REPOS)
 
 
 def _allowed_redirect(url):
@@ -78,8 +81,10 @@ def latest_release(fetch=None):
         if ver is None:
             continue
         assets = rel.get("assets", [])
-        asset = next((a for a in assets if a.get("name") == ASSET), None)
-        sums = next((a for a in assets if a.get("name") == SUM_ASSET), None)
+        by_name = {a.get("name"): a for a in assets}
+        name = next((n for n in ASSETS if n in by_name), None)       # yeni ad, yoksa eski ad
+        asset = by_name.get(name) if name else None
+        sums = by_name.get(name + ".sha256") if name else None
         if best is None or ver > best[0]:
             best = (ver, {"version": rel["tag_name"].lstrip("v"), "url": rel.get("html_url"),
                           "asset_url": asset and asset.get("browser_download_url"),

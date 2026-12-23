@@ -33,6 +33,24 @@ def get_autostart():
         return False
 
 
+def migrate_autostart(legacy_name):
+    """Ad değişikliği: eski adlı Windows başlangıç kaydı (Run anahtarı) silinir; açıksa yeni adla yazılır.
+    Kayıt taşındıysa True."""
+    if not IS_WIN or not legacy_name or legacy_name == APP_NAME:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+            try:
+                winreg.QueryValueEx(k, legacy_name)
+            except OSError:
+                return False
+            winreg.DeleteValue(k, legacy_name)
+    except OSError:
+        return False
+    return set_autostart(True)
+
+
 def set_autostart(on):
     if not IS_WIN:
         return False

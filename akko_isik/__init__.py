@@ -2,7 +2,12 @@
 __version__ = "0.0.6a"
 MAIN_APP_NAME = "EclypseRGB"
 LEGACY_APP_NAME = "AkkoIsikStudyosu"       # 0.0.6a ve öncesi: ayar klasörü ve tek kopya adı
-REPO = "baddogVII/akko-isik-studyosu"
+REPO = "baddogVII/akko-isik-studyosu"       # güncellemelerin sorulduğu depo (GitHub, ad değişince eskisini yönlendirir)
+# Ad değişikliği için geçiş: güncelleme yalnızca bu depolardan indirilir. Depo yeniden adlandırılınca GitHub eski
+# adresi yenisine yönlendirir; bu sürüm iki adı da kabul ettiği için güncelleme kesilmez. Yeni ad onaylanınca
+# REPO yeni ada çevrilir, eski ad bir süre listede kalır.
+REPO_NEW = "baddogVII/eclypse-rgb"         # planlanan yeni depo adı (henüz yeniden adlandırılmadı)
+REPOS = (REPO, REPO_NEW)
 
 # Derleme bilgisi CI'da akko_isik/_build.py olarak yazılır. Yoksa (kaynak koddan çalışırken) kararlı sayılır.
 try:

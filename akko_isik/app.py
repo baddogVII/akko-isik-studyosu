@@ -17,13 +17,13 @@ from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import APP_NAME, APP_TITLE, MAIN_APP_NAME, PREVIEW, VERSION_LABEL, __version__
+from . import APP_NAME, APP_TITLE, LEGACY_APP_NAME, MAIN_APP_NAME, PREVIEW, VERSION_LABEL, __version__
 from .core import layout, settings as S
-from .core.akko_modes import MODES as AKKO_MODES, key_of as akko_key
+from .core.akko_modes import AKKO, MODES as AKKO_MODES, key_of as akko_key
 from .core.effects import EFFECTS
 from .core.engine import Controller, Engine
 from .core.winsys import IS_WIN, start_key_hook, start_power_watch
-from .ui import theme
+from .ui import strings_en as EN, theme
 from .ui.main_window import MainWindow
 
 log = logging.getLogger("akko")
@@ -50,16 +50,17 @@ def _build_tray(app, win, ctrl):
     tray = QSystemTrayIcon(theme.app_icon(), app)
     tray.setToolTip("%s %s" % (APP_TITLE, VERSION_LABEL))
     menu = QMenu()
-    act_open = QAction("Pencereyi aç", menu)
+    act_open = QAction("Open window", menu)
     act_open.triggered.connect(win.show_and_raise)
     act_power = QAction("", menu)
     act_power.triggered.connect(lambda: ctrl.update({"enabled": not ctrl.settings["enabled"]}))
-    sub = QMenu("Efekt", menu)
+    sub = QMenu("Effect", menu)
     group = QActionGroup(sub)
     group.setExclusive(True)
     effect_actions = {}
-    for title, entries in (("CustomRGB", [(k, n) for k, n, _, _, _ in EFFECTS]),
-                           ("AkkoRGB", [(akko_key(m[0]), m[1]) for m in AKKO_MODES])):
+    for title, entries in (("CustomRGB", [(k, EN.effect_name(k)) for k, _, _, _, _ in EFFECTS]),
+                           ("Keyboard", [(akko_key(m[0]), EN.effect_name(akko_key(m[0]))) for m in AKKO_MODES
+                                         if not AKKO[akko_key(m[0])]["off"]])):
         part = QMenu(title, sub)
         for key, name in entries:
             a = QAction(name, part, checkable=True)
@@ -68,7 +69,7 @@ def _build_tray(app, win, ctrl):
             part.addAction(a)
             effect_actions[key] = a
         sub.addMenu(part)
-    act_quit = QAction("Çıkış", menu)
+    act_quit = QAction("Quit", menu)
     act_quit.triggered.connect(win.quit_requested.emit)
     menu.addAction(act_open)
     menu.addAction(act_power)
@@ -78,7 +79,7 @@ def _build_tray(app, win, ctrl):
     tray.setContextMenu(menu)
 
     def refresh():
-        act_power.setText("Işıkları durdur" if ctrl.settings["enabled"] else "Işıkları başlat")
+        act_power.setText("Stop lights" if ctrl.settings["enabled"] else "Start lights")
         a = effect_actions.get(ctrl.settings["effect"])
         if a:
             a.setChecked(True)
@@ -96,7 +97,7 @@ def _open_color_dialog(win):
     from PySide6.QtGui import QColor
     from PySide6.QtWidgets import QColorDialog
     dlg = QColorDialog(QColor("#ff2a2a"), win)
-    dlg.setWindowTitle("Renk seç")
+    dlg.setWindowTitle("Pick a colour")
     dlg.show()
     return dlg
 
@@ -113,9 +114,12 @@ def _screenshots(app, win, ctrl, out):
     def kb_shot(name):
         win.kb.grab().save(os.path.join(out, name))
 
+    def part(widget, name):
+        widget.grab().save(os.path.join(out, name))
+
     steps += [(900, lambda: shot("00_gokkusagi.png")),
               (10, lambda: ctrl.change({"per": {"gokkusagi": {"anim": "sinus"}}})),
-              (10, lambda: win.stack.grab().save(os.path.join(out, "00d_customrgb_renk_dugmeleri.png"))),
+              (10, lambda: part(win.inspector, "00d_sag_panel.png")),
               (10, lambda: win.seg_btns["akko"].click()), (300, lambda: shot("00e_akkorgb_bolumu_efekt_degismedi.png")),
               (10, lambda: win.seg_btns["custom"].click()),
               (900, lambda: shot("00b_gokkusagi_sinus.png")),
@@ -124,7 +128,7 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.change({"per": {}})),
               (10, lambda: ctrl.update({"effect": "renk_dongusu"})), (900, lambda: kb_shot("01_renk_dongusu.png")),
               (10, lambda: ctrl.update({"effect": "nefes"})), (2000, lambda: shot("02_nefes.png")),
-              (10, lambda: win.stack.grab().save(os.path.join(out, "02b_nefes_renk_dugmeleri.png"))),
+              (10, lambda: part(win.inspector, "02b_nefes_sag_panel.png")),
               (10, lambda: ctrl.update({"effect": "sarj"})),
               (300, lambda: ctrl.key_event(5, True)), (2600, lambda: shot("03_sarj_tasma.png")),
               (10, lambda: ctrl.key_event(5, False)),
@@ -140,12 +144,12 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.update({"effect": "akko_7"})),
               (10, lambda: ctrl.set_akko({"isilti": False, "color": "#2ee06a", "sub": 1})),
               (700, lambda: shot("05b_akkorgb.png")),
-              (10, lambda: win.stack.grab().save(os.path.join(out, "05c_akkorgb_ayrintilar.png"))),
+              (10, lambda: part(win.inspector, "05c_akkorgb_sag_panel.png")),
               (10, lambda: ctrl.update({"effect": "akko_11"})), (900, lambda: shot("05d_akkorgb_akan_nehir.png")),
-              (10, lambda: win.stack.grab().save(os.path.join(out, "05e_akkorgb_listeler.png"))),
+              (10, lambda: part(win.stack, "05e_akkorgb_listeler.png")),
               (10, lambda: held.update(dlg=_open_color_dialog(win))),
               (500, lambda: (held["dlg"].grab().save(os.path.join(out, "05f_renk_secici.png")), held["dlg"].close())),
-              (10, lambda: win.tabs.setCurrentIndex(1)), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
+              (10, lambda: win.go("settings")), (10, lambda: win.settings_tabs.setCurrentIndex(1)),
               (10, lambda: ctrl.start_experiment("hizli")), (7500, lambda: shot("06b_deneysel_hizli_renk.png")),
               (10, lambda: ctrl.stop_experiment()),
               (10, lambda: ctrl.start_experiment("kesisme")), (12000, lambda: shot("06c_deneysel_kesisme.png")),
@@ -154,10 +158,10 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: ctrl.stop_experiment()),
               (10, lambda: ctrl.start_experiment("ayri")), (1500, lambda: shot("06e_deneysel_ayri.png")),
               (10, lambda: ctrl.stop_experiment()),
-              (10, lambda: win.settings_tabs.setCurrentIndex(0)), (10, lambda: win.tabs.setCurrentIndex(0)),
-              (10, lambda: win.tabs.setCurrentIndex(1)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
-              (10, lambda: win.side_light.grab().save(os.path.join(out, "06f_yan_isik.png"))),
-              (10, lambda: win.tabs.setCurrentIndex(0)),
+              (10, lambda: win.settings_tabs.setCurrentIndex(0)), (500, lambda: shot("06_ayarlar_sekmesi.png")),
+              (10, lambda: win.go("devices")), (500, lambda: shot("06f_cihazlar.png")),
+              (10, lambda: win.go("profiles")), (300, lambda: shot("06g_profiller.png")),
+              (10, lambda: win.go("effects")),
               (10, lambda: ctrl.reset_all()), (800, lambda: shot("07_tumu_varsayilan.png")),
               (10, lambda: ctrl.update({"enabled": False})),
               (400, lambda: shot("08_durduruldu.png")),
@@ -179,18 +183,6 @@ def _screenshots(app, win, ctrl, out):
         QTimer.singleShot(delay, fire)
 
     run(0)
-
-
-def _install_turkish(app):
-    """Qt'nin kendi pencereleri (renk seçici, sorular) Türkçe görünsün; çeviri dosyası yoksa İngilizce kalır."""
-    try:
-        from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
-        tr = QTranslator(app)
-        if tr.load(QLocale("tr_TR"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
-            app.installTranslator(tr)
-            app._tr = tr
-    except Exception:
-        pass
 
 
 def main(argv=None):
@@ -215,7 +207,6 @@ def main(argv=None):
     app.setApplicationDisplayName(APP_TITLE)
     app.setWindowIcon(theme.app_icon())
     app.setStyleSheet(theme.QSS)
-    _install_turkish(app)
     app.setQuitOnLastWindowClosed(False)
 
     def excepthook(t, v, tb):
@@ -240,7 +231,7 @@ def main(argv=None):
         try:
             import hid as hid_module
         except ImportError:
-            QMessageBox.critical(None, APP_TITLE, "hidapi bulunamadı. Komut satırında şunu çalıştırın:\n\n"
+            QMessageBox.critical(None, APP_TITLE, "hidapi was not found. Run this in a terminal:\n\n"
                                                   "pip install hidapi")
             return 1
 
@@ -260,8 +251,8 @@ def main(argv=None):
             start_key_hook(on_key)
         except RuntimeError as e:
             log.error(str(e))
-            QMessageBox.warning(None, APP_TITLE, "Tuş yakalama başlatılamadı. Efektler çalışır ama "
-                                                 "tuşlara tepki vermez.\n\n" + str(e))
+            QMessageBox.warning(None, APP_TITLE, "Key capture could not start. Effects still run but will not "
+                                                 "react to key presses.\n\n" + str(e))
 
         try:                                # uykuda klavye eski ışığına döner, uyanınca efekt geri gelir
             start_power_watch(lambda: (log.info("uyku"), engine.suspend()),
@@ -279,7 +270,8 @@ def main(argv=None):
         win.timer.stop()
         ctrl.shutdown()                     # motoru durdurur, klavyeyi eski ışığına döndürür
         if PREVIEW and not shots:
-            _signal_running(b"devam", MAIN_APP_NAME)     # asıl uygulama klavyeyi geri alsın
+            for name in (MAIN_APP_NAME, LEGACY_APP_NAME):   # asıl uygulama klavyeyi geri alsın (eski adıyla da)
+                _signal_running(b"devam", name)
         if hasattr(win, "tray"):
             win.tray.hide()
         app.quit()
@@ -301,8 +293,10 @@ def main(argv=None):
                 win.show_and_raise()
         server.newConnection.connect(on_conn)
 
-    if PREVIEW and not shots and _signal_running(b"duraklat", MAIN_APP_NAME):
-        log.info("asıl uygulama duraklatıldı")
+    if PREVIEW and not shots:
+        for name in (MAIN_APP_NAME, LEGACY_APP_NAME):       # 0.0.6a ve öncesi eski adla çalışır
+            if _signal_running(b"duraklat", name):
+                log.info("asıl uygulama duraklatıldı (%s)", name)
     if background:
         win.tray = _build_tray(app, win, ctrl)
     engine.start()

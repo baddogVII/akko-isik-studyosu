@@ -1,0 +1,36 @@
+"""Eclypse tasarım belirteçleri (DESIGN.md): renkler, yazı tipleri, ölçüler. Tek kaynak budur;
+theme.qss içindeki @ad yer tutucuları bu değerlerle doldurulur."""
+
+# Renk sistemi: Dark Corona / Amber
+BG_CANVAS = "#0B0D12"        # tutulmanın koyu çekirdeği (saf siyah değil)
+BG_SURFACE = "#141821"       # paneller, sol menü, sağ panel
+BG_ELEVATED = "#1B212E"      # giriş kutuları, üzerine gelme, etkin hap düğmeler
+BORDER_SUBTLE = "#262E3D"
+TEXT_PRIMARY = "#EDF1F7"
+TEXT_SECONDARY = "#9AA5B8"
+TEXT_DISABLED = "#5B6577"
+ACCENT_PRIMARY = "#F5B700"   # korona altını
+ACCENT_SECONDARY = "#FF7A1A" # dış parıltı kehribarı
+STATUS_OK = "#38D399"
+STATUS_WARN = "#FBBF24"
+STATUS_ERROR = "#F87171"
+
+# Yazı tipleri (Windows'ta hazır gelenler)
+DISPLAY_FONT = "Segoe UI Semibold"
+BODY_FONT = "Segoe UI"
+
+# Ölçüler (piksel)
+RAIL_WIDTH = 216
+INSPECTOR_WIDTH = 300
+RADIUS = 10
+RADIUS_SMALL = 7
+RADIUS_PX, RADIUS_SMALL_PX = "%dpx" % RADIUS, "%dpx" % RADIUS_SMALL
+
+# Hazır renk paleti (sağ paneldeki renk örnekleri)
+SWATCHES = ["#F5B700", "#FF7A1A", "#FF3B30", "#FF4FA3", "#9B5CFF", "#2F7BFF", "#18D6E0", "#38D399", "#EDF1F7"]
+
+
+def as_dict():
+    """theme.qss yer tutucuları için: @bg_canvas -> #0B0D12 gibi."""
+    return {k.lower(): v for k, v in globals().items()
+            if k.isupper() and isinstance(v, (str, int)) and not k.startswith("_")}

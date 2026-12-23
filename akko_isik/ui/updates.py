@@ -44,8 +44,8 @@ class UpdateMixin:
 
     def _render_update(self):
         if PREVIEW:
-            self.update_text.setText("Bu bir önizleme sürümü, kendini güncellemez. Asıl uygulaman ayrı çalışır; "
-                                     "önizlemeyi kapatınca klavyeyi geri alır.")
+            self.update_text.setText("This is a preview build and does not update itself. Your main app runs "
+                                     "separately and takes the keyboard back when the preview closes.")
             return
         u = self.update_state
         st = u["state"]
@@ -54,21 +54,21 @@ class UpdateMixin:
         self.btn_update.setVisible(st in ("available", "downloading"))
         self.btn_update.setEnabled(st == "available")
         text = {
-            "idle": "Kullandığın sürüm: v%s" % __version__,
-            "checking": "Yeni sürüm denetleniyor...",
-            "none": "Güncelsin. Kullandığın sürüm: v%s" % __version__,
-            "available": "Yeni sürüm hazır: v%s (kullandığın v%s)" % (info.get("version", "?"), __version__),
-            "downloading": "İndiriliyor: %%%d" % int(u.get("progress", 0) * 100),
-            "ready": "Kuruluyor, uygulama yeniden başlayacak...",
-            "error": "Denetlenemedi. İnternet bağlantını kontrol et. (%s)" % u.get("error", ""),
+            "idle": "You are using v%s" % __version__,
+            "checking": "Checking for a new version...",
+            "none": "You are up to date (v%s)." % __version__,
+            "available": "New version available: v%s (you have v%s)" % (info.get("version", "?"), __version__),
+            "downloading": "Downloading: %d%%" % int(u.get("progress", 0) * 100),
+            "ready": "Installing; the app will restart...",
+            "error": "Could not check. Please check your internet connection. (%s)" % u.get("error", ""),
         }[st]
         if st == "error" and u.get("phase") == "download":
-            text = ("Güncelleme indirilemedi; kullandığın sürüm bozulmadı. Tekrar denemek için "
-                    "Güncellemeleri denetle'ye bas. (%s)" % u.get("error", ""))
+            text = ("The update could not be downloaded; your current version is untouched. Press "
+                    "Check for updates to try again. (%s)" % u.get("error", ""))
         if st == "error" and u.get("silent"):
-            text = "Kullandığın sürüm: v%s" % __version__
+            text = "You are using v%s" % __version__
         if st == "available" and not updater.can_self_update():
-            self.btn_update.setText("Sürüm sayfasını aç")
+            self.btn_update.setText("Open releases page")
         self.update_text.setText(text)
         if st == "ready" and not u.get("installing"):
             u["installing"] = True

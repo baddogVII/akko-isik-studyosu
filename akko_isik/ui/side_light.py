@@ -8,11 +8,9 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QColorDialog, QComboBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout,
                                QWidget)
 
-from ..core.protocol import SLED_FACTORY, SLED_MODES
+from ..core.protocol import SLED_FACTORY
+from .strings_en import SLED_MODES_EN as SLED_MODES, SLED_SUBS_EN as SUBS
 from .widgets import RainbowButton, _color_dot, _small
-
-SUBS = {4: [(0, "Sağa"), (1, "Sola"), (2, "Aşağı"), (3, "Yukarı")],      # Dalga
-        5: [(0, "Zikzak"), (1, "Geri dön")]}                              # Sabit Akış
 
 
 class SideLightPanel(QWidget):
@@ -34,7 +32,7 @@ class SideLightPanel(QWidget):
         lay.addWidget(self.body)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("Mod"))
+        row.addWidget(QLabel("Mode"))
         self.mode = QComboBox()
         for num, name in SLED_MODES.items():
             self.mode.addItem(name, num)
@@ -49,15 +47,15 @@ class SideLightPanel(QWidget):
         self.color_row = QWidget()
         cr = QHBoxLayout(self.color_row)
         cr.setContentsMargins(0, 0, 0, 0)
-        self.btn_isilti = RainbowButton("Işıltı")
+        self.btn_isilti = RainbowButton("Dazzle")
         self.btn_isilti.setObjectName("palette")
         self.btn_isilti.setCheckable(True)
-        self.btn_isilti.setToolTip("Klavyenin kendi renkleri")
+        self.btn_isilti.setToolTip("The keyboard's own colours")
         self.btn_isilti.clicked.connect(self._pick_isilti)
-        self.btn_color = QPushButton("Renk")
+        self.btn_color = QPushButton("Colour")
         self.btn_color.setObjectName("palette")
         self.btn_color.setCheckable(True)
-        self.btn_color.setToolTip("Tek renk seç")
+        self.btn_color.setToolTip("Pick a single colour")
         self.btn_color.clicked.connect(self._pick_color)
         cr.addWidget(self.btn_isilti)
         cr.addWidget(self.btn_color)
@@ -65,7 +63,7 @@ class SideLightPanel(QWidget):
         bl.addWidget(self.color_row)
 
         self.sliders = {}
-        for key, title in (("speed", "Hız"), ("bright", "Parlaklık")):
+        for key, title in (("speed", "Speed"), ("bright", "Brightness")):
             head = QHBoxLayout()
             head.addWidget(QLabel(title))
             head.addStretch(1)
@@ -79,12 +77,12 @@ class SideLightPanel(QWidget):
             bl.addWidget(sld)
             self.sliders[key] = (sld, out)
 
-        self.btn_factory = QPushButton("Yan ışığı fabrika ayarına döndür")
+        self.btn_factory = QPushButton("Restore factory side light")
         self.btn_factory.clicked.connect(lambda: self._set(list(SLED_FACTORY)))
         bl.addWidget(self.btn_factory, 0, Qt.AlignLeft)
-        lay.addWidget(_small("Bu ayar klavyenin belleğine yazılır ve uygulama kapanınca da kalır. Klavyeden de "
-                             "değiştirilebilir: Fn+sol Ctrl mod, Fn+Z parlaklık, Fn+X hız, Fn+sol Alt renk. "
-                             "Uygulama yan ışığı klavyeye bağlanınca okur.", "muted"))
+        lay.addWidget(_small("Saved to keyboard memory; it stays after the app closes. It can also be changed on "
+                             "the keyboard: Fn+left Ctrl mode, Fn+Z brightness, Fn+X speed, Fn+left Alt colour. "
+                             "The app reads it when the keyboard connects.", "muted"))
         self._apply(None)
         self.body.setVisible(False)
 
@@ -153,7 +151,7 @@ class SideLightPanel(QWidget):
 
     def _pick_color(self):
         p = self._value()
-        col = QColorDialog.getColor(QColor("#%02x%02x%02x" % tuple(p[4:7])), self, "Yan ışık rengi")
+        col = QColorDialog.getColor(QColor("#%02x%02x%02x" % tuple(p[4:7])), self, "Side light colour")
         if not col.isValid():
             self._apply(self._local or self._shown)
             return
@@ -172,13 +170,13 @@ class SideLightPanel(QWidget):
         connected = e.status == "bagli"
         known = e.sled
         if not connected:
-            text = "Klavye bağlanınca yan ışığın ayarı burada görünür."
+            text = "The side light setting appears here once the keyboard is connected."
         elif known is None:
-            text = "Yan ışığın ayarı okunuyor..."
+            text = "Reading the side light setting..."
         elif e.sled_want is not None or self._send.isActive():
-            text = "Klavyeye yazılıyor..."
+            text = "Writing to the keyboard..."
         else:
-            text = "Klavyedeki yan ışık ayarı aşağıda."
+            text = "Current side light setting on the keyboard:"
         if self.state.text() != text:
             self.state.setText(text)
         ready = connected and known is not None

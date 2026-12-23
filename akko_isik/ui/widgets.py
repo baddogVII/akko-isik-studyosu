@@ -4,9 +4,22 @@ import time
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QGradient, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QPushButton, QStyle,
-                               QStyleOptionButton, QStylePainter)
+                               QStyleOptionButton, QStylePainter, QWidget)
 
 from . import theme
+
+class BrandMark(QWidget):
+    """Marka işareti: tutulma halkası (tuş simgesi yok)."""
+
+    def __init__(self, size=30, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(size, size)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        theme.paint_eclipse(p, QRectF(self.rect()))
+        p.end()
+
 
 class ElidedLabel(QLabel):
     """Sığmayan yazıyı sonuna "…" koyarak kısaltır; tam metin ipucunda görünür."""

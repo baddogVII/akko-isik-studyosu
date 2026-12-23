@@ -25,7 +25,7 @@ MODE_MIN, MODE_MAX = 1, 24     # firmware yalnızca 1..24'ü çizer; 0x07 numara
 
 # Yan ışık (0x08 yaz / 0x88 oku; analiz, firmware ve Cloud Driver kodundan, klavyede denenmedi). 0x08 KALICI
 # belleğe yazar: yalnızca Deneysel testte, kullanıcı başlatınca ve eski ayar okunup saklandıktan sonra kullanılır.
-SLED_MODES = {0: "Kapalı", 1: "Her Zaman Açık", 2: "Nefes", 3: "Neon", 4: "Dalga", 5: "Sabit Akış"}
+SLED_MODES = {0: "Off", 1: "Always On", 2: "Breathing", 3: "Neon", 4: "Wave", 5: "Steady Flow"}
 SLED_FACTORY = [4, 3, 4, 0x07, 255, 255, 255]
 
 

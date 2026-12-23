@@ -1,33 +1,62 @@
-"""Ana pencere: klavye önizlemesi, efekt listesi, ayarlar, simülasyon.
+"""Ana pencere (Eclypse): solda menü, ortada sayfalar ve klavye sahnesi, sağda ayar paneli (inspector).
 
-Küçük yapı taşları widgets.py'de, güncelleme bölümü updates.py'de."""
+Arayüz klavyeye dokunmaz: değişiklikler bridge.py üzerinden komut olarak arka uca gider (state.py).
+Küçük yapı taşları widgets.py'de, güncelleme bölümü updates.py'de, İngilizce adlar strings_en.py'de."""
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton,
-                               QScrollArea, QSizePolicy, QSlider, QSpinBox, QStackedWidget, QTabWidget,
-                               QVBoxLayout, QWidget, QCheckBox, QMessageBox)
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout,
+                               QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSlider,
+                               QSpinBox, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
-from .. import APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL
-from ..core.akko_modes import AKKO, AKKO_NAMES, MODES as AKKO_MODES, key_of as akko_key
-from ..core.effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_COLORS, EFFECT_NAMES, EFFECTS
+from .. import APP_BRAND, APP_TAG, APP_TITLE, PREVIEW, VERSION_DETAIL, VERSION_LABEL
+from ..core.akko_modes import AKKO, MODES as AKKO_MODES, key_of as akko_key
+from ..core.effects import AMBIENT_KEYS, EFFECTS
 from ..core.settings import CYCLE
-from . import theme
+from ..core.winsys import SystemLoad
+from . import state as UI, strings_en as EN, theme, tokens
+from .bridge import Bridge
 from .keyboard_view import KeyboardView
 from .side_light import SideLightPanel
 from .updates import UpdateMixin
-from .widgets import (EffectCard, ElidedLabel, RainbowButton, ToggleSwitch, _color_dot, _h2,
-                      _small)
+from .widgets import BrandMark, EffectCard, ElidedLabel, RainbowButton, ToggleSwitch, _color_dot, _h2, _small
 
-ALL_NAMES = dict(EFFECT_NAMES, **AKKO_NAMES)
+PAGES = [("devices", "Devices", "\u25A3"), ("effects", "Effects", "\u2726"), ("profiles", "Profiles", "\u25A4"),
+         ("custom", "Custom", "\u270E"), ("settings", "Settings", "\u2699")]
+STATUS_COLORS = {"bagli": theme.OK, "araniyor": theme.WARN, "demo": theme.MUTED}
 
-STATUS = {
-    "bagli": ("Klavyeye bağlı", theme.OK),
-    "araniyor": ("Klavye aranıyor. Kablo takılı ve Cloud Driver kapalı olmalı.", theme.WARN),
-    "durduruldu": ("Durduruldu. Klavye kendi ışığında.", theme.MUTED),
-    "demo": ("Deneme modu. Klavye bağlı değil.", theme.LEGEND),
-    "duraklatildi": ("Duraklatıldı. Klavye şu an önizleme sürümünde.", theme.MUTED),
-    "uyku": ("Bilgisayar uykuda. Klavye kendi ışığında.", theme.MUTED),
-}
+
+def _field(text):
+    lb = QLabel(text)
+    lb.setObjectName("field")
+    return lb
+
+
+def _scroll(widget):
+    sc = QScrollArea()
+    sc.setWidgetResizable(True)
+    sc.setFrameShape(QFrame.NoFrame)
+    sc.setWidget(widget)
+    widget.setObjectName("canvas")
+    return sc
+
+
+def _column(max_w=None):
+    """Sayfa gövdesi: üstten başlayan dikey düzen (isteğe bağlı en fazla genişlik)."""
+    outer = QWidget()
+    h = QHBoxLayout(outer)
+    h.setContentsMargins(28, 4, 28, 24)
+    inner = QWidget()
+    if max_w:
+        inner.setMaximumWidth(max_w)
+    v = QVBoxLayout(inner)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(10)
+    h.addWidget(inner, 1, Qt.AlignTop)
+    if max_w:
+        h.addStretch(0)
+    return outer, v
+
+
 class MainWindow(UpdateMixin, QMainWindow):
     quit_requested = Signal()
 
@@ -40,104 +69,326 @@ class MainWindow(UpdateMixin, QMainWindow):
         self._last_tags = None
         self._tray_hint_shown = False
         self.update_state = {"state": "idle", "info": None, "progress": 0.0, "error": ""}
+        self.bridge = Bridge(controller, self)
+        self.bridge.inspector_changed.connect(self._apply_inspector)
+        self._load = SystemLoad()
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(theme.app_icon())
-        self.resize(1120, 900)
-        self.setMinimumSize(760, 600)
+        self.resize(1320, 860)
+        self.setMinimumSize(1060, 640)
         self._build()
-        self._pending = QTimer(self, singleShot=True, interval=150)
-        self._pending.timeout.connect(self._flush_sliders)
         self.timer = QTimer(self, interval=33)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
+        self._load_timer = QTimer(self, interval=1500)
+        self._load_timer.timeout.connect(self._update_load)
+        self._load_timer.start()
+        self._update_load()
+        self.go("effects")
         self.tick()
         if self.c.settings.get("auto_update", True) and not PREVIEW:
             QTimer.singleShot(3000, lambda: self.check_updates(silent=True))
 
-    # ------------------------------------------------------------------ yapı
+    # ================================================================== yapı
     def _build(self):
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        content = QWidget()
-        content.setObjectName("content")
-        scroll.setWidget(content)
-        self.setCentralWidget(scroll)
-        root = QVBoxLayout(content)
-        root.setContentsMargins(26, 20, 26, 24)
-        root.setSpacing(14)
+        root = QWidget()
+        root.setObjectName("canvas")
+        self.setCentralWidget(root)
+        h = QHBoxLayout(root)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+        h.addWidget(self._build_rail())
+        center = QWidget()
+        center.setObjectName("canvas")
+        cv = QVBoxLayout(center)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        cv.addWidget(self._build_topbar())
+        self.pages = QStackedWidget()
+        self.pages.setObjectName("pages")
+        cv.addWidget(self.pages, 1)
+        h.addWidget(center, 1)
+        self.inspector = self._build_inspector()
+        h.addWidget(self.inspector)
 
-        # Başlık satırı
-        head = QHBoxLayout()
-        head.setSpacing(14)
-        title = QLabel(APP_TITLE)
-        title.setObjectName("title")
+        # Klavye sahnesi: tek örnek, Devices ve Effects sayfaları arasında taşınır
+        self.stage = QFrame()
+        self.stage.setObjectName("stage")
+        sl = QVBoxLayout(self.stage)
+        sl.setContentsMargins(18, 18, 18, 14)
+        sl.setSpacing(8)
+        self.kb = KeyboardView()
+        self.kb.pressed.connect(self.c.key_event)
+        sl.addWidget(self.kb)
+        self.hint = _small("", "hint")
+        sl.addWidget(self.hint)
+
+        self.page_index = {}
+        for key, builder in (("devices", self._page_devices), ("effects", self._page_effects),
+                             ("profiles", self._page_profiles), ("custom", self._page_custom),
+                             ("settings", self._page_settings)):
+            self.page_index[key] = self.pages.addWidget(builder())
+
+    def _build_rail(self):
+        rail = QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(tokens.RAIL_WIDTH)
+        v = QVBoxLayout(rail)
+        v.setContentsMargins(14, 18, 14, 12)
+        v.setSpacing(4)
+        brand = QHBoxLayout()
+        brand.setSpacing(10)
+        brand.addWidget(BrandMark(30))
+        name = QLabel(APP_BRAND)
+        name.setObjectName("brand")
+        tag = QLabel(APP_TAG)
+        tag.setObjectName("brandTag")
+        brand.addWidget(name)
+        brand.addWidget(tag, 0, Qt.AlignBottom)
+        brand.addStretch(1)
+        v.addLayout(brand)
         ver = QLabel(VERSION_LABEL)
-        ver.setToolTip(VERSION_DETAIL)
         ver.setObjectName("version")
-        head.addWidget(title)
-        head.addWidget(ver, 0, Qt.AlignBottom)
-        head.addSpacing(10)
+        ver.setToolTip(VERSION_DETAIL)
+        v.addWidget(ver)
+        v.addSpacing(18)
+        self.nav = {}
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for key, label, icon in PAGES:
+            b = QPushButton("%s   %s" % (icon, label))
+            b.setObjectName("nav")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: self.go(k))
+            group.addButton(b)
+            v.addWidget(b)
+            self.nav[key] = b
+        v.addStretch(1)
+        tel = QFrame()
+        tel.setObjectName("telemetry")
+        tl = QVBoxLayout(tel)
+        tl.setContentsMargins(4, 10, 4, 0)
+        tl.setSpacing(2)
+        head = QLabel("Performance")
+        head.setObjectName("telemetryHead")
+        tl.addWidget(head)
+        self.cpu_label = QLabel("CPU –")
+        self.cpu_label.setObjectName("telemetryValue")
+        self.ram_label = QLabel("RAM –")
+        self.ram_label.setObjectName("telemetryValue")
+        tl.addWidget(self.cpu_label)
+        tl.addWidget(self.ram_label)
+        v.addWidget(tel)
+        return rail
+
+    def _build_topbar(self):
+        bar = QWidget()
+        bar.setObjectName("canvas")
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(28, 18, 28, 10)
+        h.setSpacing(12)
+        self.page_title = QLabel("")
+        self.page_title.setObjectName("h1")
+        h.addWidget(self.page_title)
+        h.addSpacing(8)
         self.dot = QLabel()
         self.dot.setFixedSize(9, 9)
         self.status_text = ElidedLabel()
         self.status_text.setObjectName("muted")
-        self.status_text.setMinimumWidth(80)        # uzun durum yazısı pencereyi genişletmesin, kısalsın
+        self.status_text.setMinimumWidth(80)
         self.status_text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        head.addWidget(self.dot)
-        head.addWidget(self.status_text)
-        head.addStretch(1)
-        self.sim_switch = ToggleSwitch("Simülasyon")
-        self.sim_switch.setToolTip("Değişiklikleri önce ekrandaki klavyede dene")
+        h.addWidget(self.dot)
+        h.addWidget(self.status_text, 1)
+        self.sim_switch = ToggleSwitch("Simulation")
+        self.sim_switch.setToolTip("Try changes on the on-screen keyboard first")
         self.sim_switch.toggled.connect(lambda on: self.c.update({"sim_on": on}))
-        head.addWidget(self.sim_switch)
+        h.addWidget(self.sim_switch)
         self.power = QPushButton()
         self.power.setObjectName("power")
-        self.power.clicked.connect(lambda: self.c.update({"enabled": not self.c.settings["enabled"]}))
-        head.addWidget(self.power)
-        root.addLayout(head)
+        self.power.clicked.connect(lambda: self.bridge.send(UI.SetPower(not self.c.settings["enabled"])))
+        h.addWidget(self.power)
+        return bar
 
-        # Sekmeler: Efektler (klavye, efekt listesi, efekt ayarları) ve Ayarlar (genel, güncelleme)
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
-        effects_page = QWidget()
-        el = QVBoxLayout(effects_page)
-        el.setContentsMargins(0, 14, 0, 0)
-        el.setSpacing(14)
-        general_page = QWidget()
-        gp = QVBoxLayout(general_page)
-        gp.setContentsMargins(0, 10, 0, 0)
-        self.settings_tabs = QTabWidget()
-        self.settings_tabs.setObjectName("subtabs")
-        self.settings_tabs.setDocumentMode(True)
-        gp.addWidget(self.settings_tabs)
-        genel = QWidget()
-        gwrap = QHBoxLayout(genel)
-        gwrap.setContentsMargins(0, 16, 0, 0)
-        gcol = QWidget()
-        gcol.setMaximumWidth(560)
-        gl = QVBoxLayout(gcol)
-        gl.setContentsMargins(0, 0, 0, 0)
-        gl.setSpacing(8)
-        gwrap.addWidget(gcol, 1, Qt.AlignTop)
-        gwrap.addStretch(0)
-        self.settings_tabs.addTab(genel, "Genel")
-        deney = QWidget()
-        dwrap = QHBoxLayout(deney)
-        dwrap.setContentsMargins(0, 16, 0, 0)
-        dcol = QWidget()
-        dcol.setMaximumWidth(560)
-        dl = QVBoxLayout(dcol)
-        dl.setContentsMargins(0, 0, 0, 0)
-        dl.setSpacing(8)
-        dwrap.addWidget(dcol, 1, Qt.AlignTop)
-        dwrap.addStretch(0)
-        self.settings_tabs.addTab(deney, "Deneysel")
-        self.tabs.addTab(effects_page, "Efektler")
-        self.tabs.addTab(general_page, "Ayarlar")
-        root.addWidget(self.tabs)
+    # ------------------------------------------------------------------ sağ panel
+    def _build_inspector(self):
+        panel = QFrame()
+        panel.setObjectName("inspector")
+        panel.setFixedWidth(tokens.INSPECTOR_WIDTH)
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(0, 0, 0, 0)
+        body = QWidget()
+        body.setObjectName("inspectorBody")
+        body.setStyleSheet("QWidget#inspectorBody { background: transparent; }")
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sc.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        sc.setWidget(body)
+        outer.addWidget(sc)
+        v = QVBoxLayout(body)
+        v.setContentsMargins(18, 20, 18, 16)
+        v.setSpacing(6)
 
-        # Simülasyon çubuğu
+        v.addWidget(_field("Profile"))
+        self.profile_box = QComboBox()
+        self.profile_box.addItem("Default")
+        self.profile_box.setEnabled(False)
+        self.profile_box.setToolTip("Profiles arrive in a later step")
+        v.addWidget(self.profile_box)
+        v.addSpacing(8)
+
+        v.addWidget(_field("Effect"))
+        self.effect_box = QComboBox()
+        self.effect_box.setMaxVisibleItems(24)
+        for title, entries in (
+                ("CustomRGB · Reactive", [e[0] for e in EFFECTS if e[4] == "tepki"]),
+                ("CustomRGB · Ambient", [e[0] for e in EFFECTS if e[4] == "kendi"]),
+                ("Keyboard · Ambient", [akko_key(m[0]) for m in AKKO_MODES if m[4] == "kendi"]),
+                ("Keyboard · Reactive", [akko_key(m[0]) for m in AKKO_MODES if m[4] == "tepki"])):
+            self.effect_box.addItem("— %s —" % title, None)
+            self.effect_box.model().item(self.effect_box.count() - 1).setEnabled(False)
+            for k in entries:
+                if k in AKKO and AKKO[k]["off"]:
+                    continue
+                self.effect_box.addItem("   " + EN.effect_name(k), k)
+        self.effect_box.activated.connect(
+            lambda i: self.effect_box.itemData(i) and self.bridge.send(UI.SelectEffect(self.effect_box.itemData(i))))
+        v.addWidget(self.effect_box)
+        self.insp_desc = _small("", "effDesc")
+        v.addWidget(self.insp_desc)
+        v.addSpacing(6)
+
+        self.anim_label = _field("Animation")
+        v.addWidget(self.anim_label)
+        self.anim_box = QComboBox()
+        self.anim_box.activated.connect(lambda i: self.bridge.send(UI.SetAnim(self.anim_box.itemData(i))))
+        v.addWidget(self.anim_box)
+        self.sub_label = _field("Direction")
+        v.addWidget(self.sub_label)
+        self.sub_box = QComboBox()
+        self.sub_box.activated.connect(lambda i: self.bridge.send(UI.SetSubMode(self.sub_box.itemData(i))))
+        v.addWidget(self.sub_box)
+        v.addSpacing(6)
+
+        self.sliders = {}
+        for key, label, cmd in (("speed", "Speed", UI.SetSpeed), ("brightness", "Brightness", UI.SetBrightness)):
+            row = QHBoxLayout()
+            lb = _field(label)
+            row.addWidget(lb)
+            row.addStretch(1)
+            out = QLabel()
+            out.setObjectName("readout")
+            row.addWidget(out)
+            v.addLayout(row)
+            s = QSlider(Qt.Horizontal)
+            s.setPageStep(1)
+            s.valueChanged.connect(lambda val, k=key, o=out, c=cmd: self._slider_moved(k, val, o, c))
+            v.addWidget(s)
+            v.addSpacing(4)
+            self.sliders[key] = (s, out, lb)
+
+        v.addSpacing(4)
+        self.color_label = _field("Color")
+        v.addWidget(self.color_label)
+        pills = QHBoxLayout()
+        pills.setSpacing(6)
+        self.btn_palette = RainbowButton("Dazzle")
+        self.btn_palette.setObjectName("palette")
+        self.btn_palette.setCheckable(True)
+        self.btn_palette.setToolTip("The keyboard's own rainbow colours")
+        self.btn_palette.clicked.connect(lambda: self.bridge.send(UI.SetColor(None)))
+        self.btn_cycle = QPushButton("Cycle")
+        self.btn_cycle.setObjectName("palette")
+        self.btn_cycle.setCheckable(True)
+        self.btn_cycle.clicked.connect(lambda: self.bridge.send(UI.SetColor(CYCLE)))
+        self.btn_single = QPushButton("Custom…")
+        self.btn_single.setObjectName("palette")
+        self.btn_single.setCheckable(True)
+        self.btn_single.setToolTip("Pick any colour")
+        self.btn_single.clicked.connect(self.pick_color)
+        for b in (self.btn_palette, self.btn_cycle, self.btn_single):
+            pills.addWidget(b)
+        pills.addStretch(1)
+        v.addLayout(pills)
+        self.swatch_box = QWidget()
+        grid = QGridLayout(self.swatch_box)
+        grid.setContentsMargins(0, 6, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(8)
+        self.swatches = {}
+        for i, hex_ in enumerate(tokens.SWATCHES):
+            b = QPushButton()
+            b.setObjectName("swatch")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(hex_)
+            b.setStyleSheet("QPushButton#swatch { background: %s; }" % hex_)
+            b.clicked.connect(lambda _=False, x=hex_: self.bridge.send(UI.SetColor(x.lower())))
+            grid.addWidget(b, i // 5, i % 5, Qt.AlignLeft)
+            self.swatches[hex_.lower()] = b
+        grid.setColumnStretch(5, 1)
+        v.addWidget(self.swatch_box)
+        self.color_note = _small("")
+        v.addWidget(self.color_note)
+        v.addSpacing(10)
+        self.btn_reset_effect = QPushButton("Reset effect to default")
+        self.btn_reset_effect.clicked.connect(lambda: self.bridge.send(UI.ResetEffect()))
+        v.addWidget(self.btn_reset_effect, 0, Qt.AlignLeft)
+        v.addStretch(1)
+        self.save_state = _small("", "muted")
+        v.addWidget(self.save_state)
+        return panel
+
+    # ------------------------------------------------------------------ sayfalar
+    def _stage_slot(self, layout):
+        holder = QVBoxLayout()
+        holder.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(holder)
+        return holder
+
+    def _page_devices(self):
+        outer, v = _column()
+        self.devices_slot = self._stage_slot(v)
+        cards = QHBoxLayout()
+        cards.setSpacing(14)
+        dev = QFrame()
+        dev.setObjectName("card")
+        dl = QVBoxLayout(dev)
+        dl.setContentsMargins(18, 16, 18, 16)
+        dl.setSpacing(6)
+        dl.addWidget(_h2("Akko 5075B Plus"))
+        dl.addWidget(_small("ISO-UK · 75% · wired (USB 3151:4015)", "muted"))
+        self.device_status = _small("")
+        dl.addWidget(self.device_status)
+        dl.addSpacing(6)
+        dl.addWidget(_field("Keyboard's own lighting"))
+        self.own_mode = _small("")
+        dl.addWidget(self.own_mode)
+        dl.addSpacing(6)
+        dl.addWidget(_small("Effects are drawn live and are not saved to the keyboard. "
+                            "The app cannot connect while Cloud Driver is running; close it completely first.",
+                            "muted"))
+        dl.addStretch(1)
+        side = QFrame()
+        side.setObjectName("card")
+        sdl = QVBoxLayout(side)
+        sdl.setContentsMargins(18, 16, 18, 16)
+        sdl.setSpacing(6)
+        sdl.addWidget(_h2("Side light"))
+        self.side_light = SideLightPanel(self.c)
+        sdl.addWidget(self.side_light)
+        sdl.addStretch(1)
+        cards.addWidget(dev, 1)
+        cards.addWidget(side, 1)
+        v.addSpacing(6)
+        v.addLayout(cards)
+        v.addStretch(1)
+        return _scroll(outer)
+
+    def _page_effects(self):
+        outer, v = _column()
         self.simbar = QFrame()
         self.simbar.setObjectName("simbar")
         sb = QHBoxLayout(self.simbar)
@@ -145,396 +396,235 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.sim_text = QLabel()
         self.sim_text.setWordWrap(True)
         sb.addWidget(self.sim_text, 1)
-        self.btn_reset = QPushButton("Vazgeç")
+        self.btn_reset = QPushButton("Discard")
         self.btn_reset.clicked.connect(self.c.reset_sim)
-        self.btn_apply = QPushButton("Klavyeye uygula")
+        self.btn_apply = QPushButton("Apply to keyboard")
         self.btn_apply.setObjectName("primary")
         self.btn_apply.clicked.connect(self.c.apply_sim)
         sb.addWidget(self.btn_reset)
         sb.addWidget(self.btn_apply)
-        el.addWidget(self.simbar)
+        v.addWidget(self.simbar)
+        self.effects_slot = self._stage_slot(v)
+        v.addSpacing(8)
 
-        # Klavye
-        self.kb = KeyboardView()
-        self.kb.pressed.connect(self.c.key_event)
-        el.addWidget(self.kb)
-        self.hint = _small("", "hint")
-        el.addWidget(self.hint)
-
-        # Bölümler: CustomRGB (uygulamanın efektleri) ve AkkoRGB (klavyenin kendi animasyonları).
-        # Her bölümde iki sütun; seçilen efektin ayrıntıları kendi satırının altında açılır.
         seg = QHBoxLayout()
         seg.setSpacing(8)
         self.seg_btns = {}
-        for sec, label in (("custom", "CustomRGB"), ("akko", "AkkoRGB")):
+        for sec, label in (("custom", "CustomRGB"), ("akko", "Keyboard (AkkoRGB)")):
             b = QPushButton(label)
             b.setObjectName("segment")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
-            b.clicked.connect(lambda _=False, x=sec: self._pick_section(x))
+            b.clicked.connect(lambda _=False, x=sec: self._show_section(x))
             seg.addWidget(b)
             self.seg_btns[sec] = b
         seg.addSpacing(10)
         self.section_note = _small("", "muted")
         seg.addWidget(self.section_note, 1)
-        el.addLayout(seg)
+        v.addLayout(seg)
+
         self.stack = QStackedWidget()
         self.cards = {}
-        self.columns = {}
         self.groups = {}
-        self.descs = {}
         page = QWidget()
         lower = QHBoxLayout(page)
         lower.setContentsMargins(0, 4, 0, 0)
         lower.setSpacing(30)
-        for group, title_ in (("tepki", "Tuşa basınca"), ("kendi", "Kendi kendine")):
+        for group in ("tepki", "kendi"):
             col = QVBoxLayout()
             col.setSpacing(0)
-            col.addWidget(_h2(title_))
+            col.addWidget(_h2(EN.GROUPS_EN[group]))
             col.addSpacing(6)
-            for key, name, desc, _, g in EFFECTS:
+            for key, _n, _d, _c, g in EFFECTS:
                 if g != group:
                     continue
-                card = EffectCard(key, name)
-                card.clicked.connect(lambda k: self.c.change({"effect": k}))
+                card = EffectCard(key, EN.effect_name(key))
+                card.setToolTip(EN.effect_desc(key))
+                card.clicked.connect(lambda k: self.bridge.send(UI.SelectEffect(k)))
                 self.cards[key] = card
-                self.groups[key] = ("custom", group)
-                self.descs[key] = desc
+                self.groups[key] = "custom"
                 col.addWidget(card)
             col.addStretch(1)
-            self.columns[("custom", group)] = col
             lower.addLayout(col, 1)
         self.stack.addWidget(page)
 
         apage = QWidget()
-        ah = QHBoxLayout(apage)
-        ah.setContentsMargins(0, 4, 0, 0)
-        acolw = QWidget()
-        acolw.setMaximumWidth(520)
-        self.akko_col = QVBoxLayout(acolw)
-        self.akko_col.setContentsMargins(0, 0, 0, 0)
-        self.akko_col.setSpacing(8)
-        boxes = QHBoxLayout()
-        boxes.setSpacing(16)
-        self.akko_boxes = {}
-        for group, title_ in (("kendi", "Kendi kendine"), ("tepki", "Tuşa basınca")):
-            bcol = QVBoxLayout()
-            bcol.setSpacing(6)
-            bcol.addWidget(_h2(title_))
-            box = QComboBox()
-            box.setMaxVisibleItems(20)
-            box.addItem("Seç…", None)
+        al = QHBoxLayout(apage)
+        al.setContentsMargins(0, 4, 0, 0)
+        al.setSpacing(30)
+        for group in ("kendi", "tepki"):
+            col = QVBoxLayout()
+            col.setSpacing(0)
+            col.addWidget(_h2(EN.GROUPS_EN[group]))
+            col.addSpacing(6)
             for m in AKKO_MODES:
-                if m[4] != group:
-                    continue
                 k = akko_key(m[0])
-                self.groups[k] = ("akko", group)
-                self.descs[k] = m[2]
-                if AKKO[k]["off"]:
-                    box.addItem(m[1] + " (şimdilik kapalı)", None)
-                    box.model().item(box.count() - 1).setEnabled(False)
-                else:
-                    box.addItem(m[1], k)
-            box.activated.connect(lambda i, b=box: b.itemData(i) and self.c.change({"effect": b.itemData(i)}))
-            bcol.addWidget(box)
-            boxes.addLayout(bcol, 1)
-            self.akko_boxes[group] = box
-        self.akko_col.addLayout(boxes)
-        self.akko_col.addSpacing(4)
-        ah.addWidget(acolw, 1, Qt.AlignTop)
-        ah.addStretch(1)
+                if m[4] != group or AKKO[k]["off"]:
+                    continue
+                card = EffectCard(k, EN.effect_name(k))
+                card.setToolTip(EN.effect_desc(k))
+                card.clicked.connect(lambda kk: self.bridge.send(UI.SelectEffect(kk)))
+                self.cards[k] = card
+                self.groups[k] = "akko"
+                col.addWidget(card)
+            col.addStretch(1)
+            al.addLayout(col, 1)
         self.stack.addWidget(apage)
-        self._last = {"custom": "gokkusagi", "akko": akko_key(AKKO_MODES[0][0])}
-        self._details_for = None
+        v.addWidget(self.stack)
+        v.addStretch(1)
         self._section = None
         self._shown_effect = None
+        return _scroll(outer)
 
-        settings = QFrame()
-        settings.setObjectName("details")
-        self.details = settings
-        sl = QVBoxLayout(settings)
-        sl.setContentsMargins(15, 4, 16, 14)
-        sl.setSpacing(8)
-        self.effect_desc = _small("", "effDesc")
-        sl.addWidget(self.effect_desc)
-        sl.addSpacing(2)
-        self.anim_label = QLabel("Animasyon")
-        sl.addWidget(self.anim_label)
-        self.anim_box = QComboBox()
-        self.anim_box.currentIndexChanged.connect(self._anim_changed)
-        sl.addWidget(self.anim_box)
+    def _placeholder(self, title, text):
+        outer, v = _column(640)
+        card = QFrame()
+        card.setObjectName("card")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(22, 20, 22, 20)
+        cl.setSpacing(8)
+        cl.addWidget(_h2(title))
+        lb = _small(text, "placeholder")
+        cl.addWidget(lb)
+        v.addWidget(card)
+        v.addStretch(1)
+        return _scroll(outer)
 
-        self.color_label = QLabel("Renk")
-        sl.addWidget(self.color_label)
-        pills = QHBoxLayout()
-        pills.setSpacing(8)
-        self.btn_palette = RainbowButton("Işıltı")
-        self.btn_palette.setObjectName("palette")
-        self.btn_palette.setCheckable(True)
-        self.btn_palette.setToolTip("Klavyenin kendi renkleri (gökkuşağı)")
-        self.btn_palette.clicked.connect(lambda: self.set_color(None))
-        self.btn_cycle = QPushButton("Renk döngüsü")
-        self.btn_cycle.setObjectName("palette")
-        self.btn_cycle.setCheckable(True)
-        self.btn_cycle.setToolTip("Klavye renkleri kendisi sürekli döndürür")
-        self.btn_cycle.clicked.connect(lambda: self.set_color(CYCLE))
-        self.btn_single = QPushButton("Renk")
-        self.btn_single.setObjectName("palette")
-        self.btn_single.setCheckable(True)
-        self.btn_single.setToolTip("Tek renk seç")
-        self.btn_single.clicked.connect(self.pick_color)
-        pills.addWidget(self.btn_palette)
-        pills.addWidget(self.btn_cycle)
-        pills.addWidget(self.btn_single)
-        pills.addStretch(1)
-        sl.addLayout(pills)
-        self.color_note = _small("")
-        sl.addWidget(self.color_note)
-        sl.addSpacing(8)
+    def _page_profiles(self):
+        return self._placeholder(
+            "Profiles",
+            "Coming in a later step. This page will hold the keyboard's onboard profiles, "
+            "Fn layer and key assignments once their firmware commands are confirmed.")
 
-        self.sliders = {}
-        for key, label, lo, hi in (("speed", "Hız", 30, 250), ("intensity", "Yoğunluk", 40, 150)):
-            row = QHBoxLayout()
-            row.addWidget(QLabel(label))
-            row.addStretch(1)
-            out = QLabel()
-            out.setObjectName("muted")
-            row.addWidget(out)
-            sl.addLayout(row)
-            s = QSlider(Qt.Horizontal)
-            s.setRange(lo, hi)
-            s.valueChanged.connect(lambda v, k=key, o=out: (o.setText("%d%%" % v), self._pending.start()))
-            sl.addWidget(s)
-            self.sliders[key] = (s, out)
-        self.btn_reset_effect = QPushButton("Bu efekti varsayılana döndür")
-        self.btn_reset_effect.clicked.connect(lambda: self.c.reset_effect())
-        sl.addWidget(self.btn_reset_effect, 0, Qt.AlignLeft)
+    def _page_custom(self):
+        return self._placeholder(
+            "Custom",
+            "Coming in the next step: an interactive ISO-UK key matrix with hover, click and drag selection. "
+            "For now, pick effects on the Effects page.")
 
-        # AkkoRGB ayrıntıları
-        ad = QFrame()
-        ad.setObjectName("details")
-        self.akko_details = ad
-        al = QVBoxLayout(ad)
-        al.setContentsMargins(15, 4, 16, 14)
-        al.setSpacing(8)
-        self.akko_desc = _small("", "effDesc")
-        al.addWidget(self.akko_desc)
-        al.addSpacing(2)
-        self.akko_sub_label = QLabel("Alt mod")
-        al.addWidget(self.akko_sub_label)
-        self.akko_sub = QComboBox()
-        self.akko_sub.currentIndexChanged.connect(
-            lambda i: i >= 0 and self.c.set_akko({"sub": self.akko_sub.itemData(i)}))
-        al.addWidget(self.akko_sub)
-        self.akko_color_label = QLabel("Renk")
-        al.addWidget(self.akko_color_label)
-        apills = QHBoxLayout()
-        apills.setSpacing(8)
-        self.btn_isilti = RainbowButton("Işıltı")
-        self.btn_isilti.setObjectName("palette")
-        self.btn_isilti.setCheckable(True)
-        self.btn_isilti.setToolTip("Klavyenin kendi renkleri (gökkuşağı)")
-        self.btn_isilti.clicked.connect(lambda: self.c.set_akko({"isilti": True}))
-        self.btn_akko_color = QPushButton("Renk")
-        self.btn_akko_color.setObjectName("palette")
-        self.btn_akko_color.setCheckable(True)
-        self.btn_akko_color.setToolTip("Tek renk seç")
-        self.btn_akko_color.clicked.connect(self.pick_akko_color)
-        apills.addWidget(self.btn_isilti)
-        apills.addWidget(self.btn_akko_color)
-        apills.addStretch(1)
-        al.addLayout(apills)
-        al.addSpacing(8)
-        self._akko_pending = QTimer(self, singleShot=True, interval=200)
-        self._akko_pending.timeout.connect(
-            lambda: self.c.set_akko({k: s_.value() for k, (s_, _o, _l) in self.akko_sliders.items()}))
-        self.akko_sliders = {}
-        for key, label in (("speed", "Hız"), ("bright", "Parlaklık")):
-            row = QHBoxLayout()
-            lb = QLabel(label)
-            row.addWidget(lb)
-            row.addStretch(1)
-            out = QLabel()
-            out.setObjectName("muted")
-            row.addWidget(out)
-            al.addLayout(row)
-            sld = QSlider(Qt.Horizontal)
-            sld.setRange(0, 4)
-            sld.setPageStep(1)
-            sld.valueChanged.connect(lambda v, o=out: (o.setText("%d / 4" % v), self._akko_pending.start()))
-            al.addWidget(sld)
-            self.akko_sliders[key] = (sld, out, lb)
-        self.btn_reset_akko = QPushButton("Bu modu varsayılana döndür")
-        self.btn_reset_akko.clicked.connect(lambda: self.c.reset_akko())
-        al.addWidget(self.btn_reset_akko, 0, Qt.AlignLeft)
-        self.akko_empty = _small("Şu an klavyede bir CustomRGB efekti açık. Listelerden bir mod seçince klavyede açılır.")
-        self.akko_col.addWidget(self.akko_empty)
-        self.akko_col.addWidget(self.akko_details)
-        self.akko_col.addStretch(1)
-        al.addWidget(_small("Bu animasyonu klavye kendisi çizer; ekrandaki klavyede gördüğün temsili bir canlandırma. "
-                            "Ayar klavyenin belleğine kaydedilmez, uygulama kapanınca klavye eski ışığına döner."))
-        gl.addWidget(_h2("Ekran koruyucu ve açılış"))
+    def _page_settings(self):
+        outer, v = _column(620)
+        tabs = QTabWidget()
+        tabs.setDocumentMode(True)
+        self.settings_tabs = tabs
+        v.addWidget(tabs)
+        gen = QWidget()
+        gl = QVBoxLayout(gen)
+        gl.setContentsMargins(0, 16, 0, 0)
+        gl.setSpacing(8)
+        tabs.addTab(gen, "General")
+        lab = QWidget()
+        ll = QVBoxLayout(lab)
+        ll.setContentsMargins(0, 16, 0, 0)
+        ll.setSpacing(8)
+        tabs.addTab(lab, "Lab")
 
-        self.idle_on = QCheckBox("Bilgisayar boştayken ekran koruyucuya geç")
+        gl.addWidget(_h2("Screensaver & startup"))
+        self.idle_on = QCheckBox("Switch to a screensaver effect when the computer is idle")
         self.idle_on.toggled.connect(lambda on: self.c.update({"idle_on": on}))
         gl.addWidget(self.idle_on)
         idle_row = QHBoxLayout()
         idle_row.setContentsMargins(24, 0, 0, 0)
+        idle_row.addWidget(_small("after", "muted"))
         self.idle_min = QSpinBox()
         self.idle_min.setRange(1, 60)
-        self.idle_min.valueChanged.connect(lambda v: self.c.update({"idle_min": v}))
+        self.idle_min.setSuffix(" min")
+        self.idle_min.valueChanged.connect(lambda val: self.c.update({"idle_min": val}))
         idle_row.addWidget(self.idle_min)
-        idle_row.addWidget(_small("dakika sonra", "muted"))
         self.idle_effect = QComboBox()
         for k in AMBIENT_KEYS:
-            self.idle_effect.addItem(EFFECT_NAMES[k], k)
+            self.idle_effect.addItem(EN.effect_name(k), k)
         self.idle_effect.currentIndexChanged.connect(
             lambda i: self.c.update({"idle_effect": self.idle_effect.itemData(i)}))
         idle_row.addWidget(self.idle_effect)
         idle_row.addStretch(1)
         gl.addLayout(idle_row)
-        self.autostart = QCheckBox("Windows açılınca arka planda başlat")
+        self.autostart = QCheckBox("Start in the background when Windows starts")
         self.autostart.toggled.connect(lambda on: self.c.update({"autostart": on}))
         gl.addWidget(self.autostart)
-        gl.addSpacing(10)
+        gl.addSpacing(12)
 
-        gl.addWidget(_h2("Güncelleme"))
+        gl.addWidget(_h2("Updates"))
         self.update_text = _small("")
         gl.addWidget(self.update_text)
         urow = QHBoxLayout()
-        self.btn_check = QPushButton("Güncellemeleri denetle")
+        self.btn_check = QPushButton("Check for updates")
         self.btn_check.clicked.connect(lambda: self.check_updates(silent=False))
-        self.btn_update = QPushButton("Güncelle")
+        self.btn_update = QPushButton("Update")
         self.btn_update.setObjectName("primary")
         self.btn_update.clicked.connect(self.start_update)
         urow.addWidget(self.btn_check)
         urow.addWidget(self.btn_update)
         urow.addStretch(1)
         gl.addLayout(urow)
-        self.auto_update = QCheckBox("Açılışta yeni sürümü denetle")
+        self.auto_update = QCheckBox("Check for a new version at startup")
         self.auto_update.toggled.connect(lambda on: self.c.update({"auto_update": on}))
         gl.addWidget(self.auto_update)
         if PREVIEW:                         # önizleme kendini güncellemez, Windows açılışına eklenmez
             for w in (self.autostart, self.auto_update, self.btn_check, self.btn_update):
                 w.hide()
-        gl.addSpacing(10)
-
-        self.btn_reset_all = QPushButton("Tüm ayarları varsayılana döndür")
+        gl.addSpacing(12)
+        gl.addWidget(_h2("Reset"))
+        self.btn_reset_all = QPushButton("Reset all settings to default")
         self.btn_reset_all.clicked.connect(self.confirm_reset_all)
         gl.addWidget(self.btn_reset_all, 0, Qt.AlignLeft)
-        gl.addSpacing(10)
-        gl.addWidget(_h2("Yan ışık"))
-        self.side_light = SideLightPanel(self.c)
-        gl.addWidget(self.side_light)
-        gl.addSpacing(10)
-        gl.addWidget(_h2("Klavyenin kendi ışık ayarı"))
-        self.own_mode = _small("")
-        gl.addWidget(self.own_mode)
-        gl.addSpacing(10)
-        gl.addWidget(_small("Efektler canlı çizilir, klavyeye kaydedilmez."))
-        gl.addWidget(_small("Cloud Driver açıkken klavyeye bağlanamaz. Önce onu tamamen kapat."))
-        self.close_note = _small("")
+        gl.addSpacing(12)
+        self.close_note = _small("", "muted")
         gl.addWidget(self.close_note)
         gl.addStretch(1)
 
-        # Deneysel
-        dl.addWidget(_h2("Hızlı renk komutu"))
-        dl.addWidget(_small("Cloud Driver'ın Işık Gölgesi modunda kullandığı komut. Bütün klavyenin rengini anında "
-                            "değiştirir ve belleğe yazmaz. Test yaklaşık 20 saniye sürer: kırmızı, yeşil, mavi; "
-                            "yumuşak renk geçişi; beyaz nefes; 3 kez kırmızı yanıp sönme. "
-                            "Her adımı klavyede görüp görmediğini not et."))
-        self.btn_fast = QPushButton("Hızlı renk testini başlat")
-        self.btn_fast.clicked.connect(lambda: self.c.start_experiment("hizli"))
-        dl.addWidget(self.btn_fast, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_h2("Soldan sağa dolan satırlar (Kesişme)"))
-        dl.addWidget(_small("Müzik modunun Kesişme alt modu: 6 satırın her biri soldan sağa dolabiliyor, en fazla ilk "
-                            "10 tuşa kadar. Test yaklaşık 24 saniye sürer ve 4 adımdan oluşur; ekranda her adımda ne "
-                            "beklendiği yazar. Klavyede gördüğün beklenenden farklıysa not et."))
-        self.btn_kesisme = QPushButton("Kesişme testini başlat")
-        self.btn_kesisme.clicked.connect(lambda: self.c.start_experiment("kesisme"))
-        dl.addWidget(self.btn_kesisme, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_h2("Dalga'nın yönleri"))
-        dl.addWidget(_small("AkkoRGB Dalga modunun 4 alt modunu sırayla 6'şar saniye açar. Cloud Driver'da yalnızca "
-                            "Aşağı ve Yukarı var; diğer ikisinin soldan sağa ya da sağdan sola akıp akmadığını öğrenmek "
-                            "için. Her adımda dalganın hangi yöne aktığını not et. Test yaklaşık 24 saniye sürer."))
-        self.btn_dalga = QPushButton("Dalga yön testini başlat")
-        self.btn_dalga.clicked.connect(lambda: self.c.start_experiment("dalga"))
-        dl.addWidget(self.btn_dalga, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_h2("Çubuklarda renk ayarı 2"))
-        dl.addWidget(_small("Müzik modunun daha önce \"kırmızı-yeşil karışık\" görünen renk ayarı. Test yaklaşık "
-                            "20 saniye sürer, 3 adım. Klavyenin belleğine 1 kez yazar; test bitince eski ayar geri gelir."))
-        dl.addWidget(_small("Sonuç (gerçek klavye): çubuğun içi kırmızı, dışındaki bütün tuşlar yeşil yanıyor.", "muted"))
-        self.btn_renk2 = QPushButton("Renk 2 testini başlat")
-        self.btn_renk2.clicked.connect(lambda: self.c.start_experiment("renk2"))
-        dl.addWidget(self.btn_renk2, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_h2("Müzik modunun Ayrı alt modu"))
-        dl.addWidget(_small("Kesişme testinin aynısı, Ayrı alt modu için: hangi tuşların yandığı henüz tuş tuş "
-                            "ölçülmedi. Test yaklaşık 26 saniye sürer, 4 adım, yeşil. Ekrandaki klavye bu testte yalnızca "
-                            "temsili; gerçek klavyeye bak ve her adımda yanan tuşları not et. Klavyenin belleğine 1 kez yazar."))
-        dl.addWidget(_small("Sonuç (gerçek klavye): her satır ortadan iki yana açılıyor; merdivende ortalanmış bir "
-                            "piramit çıkıyor.", "muted"))
-        self.btn_ayri = QPushButton("Ayrı alt mod testini başlat")
-        self.btn_ayri.clicked.connect(lambda: self.c.start_experiment("ayri"))
-        dl.addWidget(self.btn_ayri, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_h2("Yan ışık"))
-        dl.addWidget(_small("Klavyenin yan ışığını uygulamadan değiştirmeyi dener (henüz hiç denenmedi). Önce yan ışığın "
-                            "şu anki ayarı okunup saklanır; sonra yan ışık yaklaşık 10 saniye mavi ve sürekli yanar; en "
-                            "sonunda eski ayar geri yüklenir. Testi erken durdursan da eski ayar geri yüklenir. Klavyenin "
-                            "belleğine toplam 2 kez yazar. Ana ışık bu sırada değişmez."))
-        self.btn_yan = QPushButton("Yan ışık testini başlat")
-        self.btn_yan.clicked.connect(lambda: self.c.start_experiment("yan"))
-        dl.addWidget(self.btn_yan, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        self.exp_text = _small("Şu an çalışan bir test yok.")
-        dl.addWidget(self.exp_text)
-        self.btn_exp_stop = QPushButton("Testi durdur")
+        # Lab: klavyede yapılan deneyler
+        ll.addWidget(_small("Tests that probe the keyboard firmware. They run only while the keyboard is connected; "
+                            "otherwise colours appear only on the on-screen keyboard.", "muted"))
+        self.lab_buttons = []
+        for kind, title, desc, button in (
+                ("hizli", "Fast colour command",
+                 "The command Cloud Driver uses for Light Shadow: changes the whole keyboard colour instantly "
+                 "without writing to memory. About 20 s: red, green, blue; smooth blend; white breathing; "
+                 "3 red blinks.", "Start fast colour test"),
+                ("kesisme", "Rows filling left to right (Cross)",
+                 "Music mode's Cross sub-mode: each of the 6 rows can fill from the left, up to the first 10 keys. "
+                 "About 24 s, 4 steps; the expected result is shown for each step.", "Start Cross test"),
+                ("dalga", "Wave directions",
+                 "Opens the 4 sub-modes of the keyboard's Wave mode for 6 s each, to find which way each one "
+                 "flows. About 24 s.", "Start Wave direction test"),
+                ("renk2", "Bar colour setting 2",
+                 "Result on the real keyboard: the bar is red and every other key is green. Writes to keyboard "
+                 "memory once; the old setting returns afterwards.", "Start colour 2 test"),
+                ("ayri", "Music mode Split sub-mode",
+                 "Result on the real keyboard: each row opens from the centre outwards. About 26 s, 4 steps, "
+                 "green. Writes to keyboard memory once.", "Start Split test"),
+                ("yan", "Side light",
+                 "Reads and stores the side light setting, shows solid blue for about 10 s, then restores the "
+                 "old setting (2 memory writes). The main light does not change.", "Start side light test")):
+            ll.addSpacing(6)
+            ll.addWidget(_h2(title))
+            ll.addWidget(_small(desc))
+            b = QPushButton(button)
+            b.clicked.connect(lambda _=False, k=kind: self.c.start_experiment(k))
+            ll.addWidget(b, 0, Qt.AlignLeft)
+            self.lab_buttons.append(b)
+        ll.addSpacing(12)
+        self.exp_text = _small("No test is running.")
+        ll.addWidget(self.exp_text)
+        self.btn_exp_stop = QPushButton("Stop test")
         self.btn_exp_stop.clicked.connect(self.c.stop_experiment)
-        dl.addWidget(self.btn_exp_stop, 0, Qt.AlignLeft)
-        dl.addSpacing(12)
-        dl.addWidget(_small("Testler klavye bağlıyken çalışır. Klavye bağlı değilse renkler yalnızca ekrandaki "
-                            "klavyede görünür."))
-        dl.addStretch(1)
+        ll.addWidget(self.btn_exp_stop, 0, Qt.AlignLeft)
+        ll.addStretch(1)
+        return _scroll(outer)
 
-        el.addWidget(self.stack)
-        el.addStretch(1)
-        root.addStretch(1)
-
-    # ------------------------------------------------------------------ eylemler
-    def set_color(self, hex_):
-        v = self.c.view()
-        colors = dict(v.get("colors") or {})
-        if hex_:
-            colors[v["effect"]] = hex_
-        else:
-            colors.pop(v["effect"], None)
-        self.c.change({"colors": colors})
-
-    def pick_color(self):
-        v = self.c.view()
-        cur = (v.get("colors") or {}).get(v["effect"]) or ""
-        start = QColor(cur if cur.startswith("#") else "#ff4a1c")
-        col = QColorDialog.getColor(start, self, "Renk seç")
-        if col.isValid():
-            self.set_color(col.name())
-        else:
-            self.refresh()                      # vazgeçildi: düğmenin işaretini eski haline getir
-
-    def pick_akko_color(self):
-        start = QColor(self.c.akko_item()["color"])
-        col = QColorDialog.getColor(start, self, "Renk seç")
-        if col.isValid():
-            self.c.set_akko({"isilti": False, "color": col.name()})
-        else:
-            self.refresh()                      # vazgeçildi: düğmenin işaretini eski haline getir
-
-    def _pick_section(self, sec):
-        """Bölüm düğmesi: yalnızca o bölümün listesini gösterir; klavyedeki efekt, listeden seçilince değişir."""
-        self._show_section(sec)
+    # ================================================================== gezinme
+    def go(self, page):
+        """Sol menüden bir sayfaya geçer; klavye sahnesi Devices ve Effects sayfalarında görünür."""
+        self.pages.setCurrentIndex(self.page_index[page])
+        self.nav[page].setChecked(True)
+        self.page_title.setText(dict((k, n) for k, n, _ in PAGES)[page])
+        slot = {"devices": getattr(self, "devices_slot", None), "effects": getattr(self, "effects_slot", None)}.get(page)
+        if slot is not None and self.stage.parent() is not slot.parentWidget():
+            slot.addWidget(self.stage)
+        self.stage.setVisible(slot is not None)
+        self.inspector.setVisible(page != "settings")
+        self._page = page
 
     def _show_section(self, sec):
         self._section = sec
@@ -542,134 +632,137 @@ class MainWindow(UpdateMixin, QMainWindow):
         for k, b in self.seg_btns.items():
             b.setChecked(k == sec)
         self.section_note.setText(
-            "Uygulamanın çizdiği efektler." if sec == "custom" else
-            "Klavyenin kendi animasyonları. Klavye kendisi çizer, uygulama kapanınca eski ışığına döner.")
+            "Effects drawn by the app." if sec == "custom" else
+            "The keyboard's own animations. The keyboard draws them; it returns to its own lighting when the app "
+            "closes.")
 
-    def _flush_sliders(self):
-        v = self.c.view()
-        per = {k: dict(c) for k, c in (v.get("per") or {}).items()}
-        item = dict(per.get(v["effect"], {}))
-        item.update({k: s.value() / 100.0 for k, (s, _) in self.sliders.items()})
-        per[v["effect"]] = item
-        self.c.change({"per": per})
+    # ================================================================== eylemler
+    def _slider_moved(self, key, val, out, cmd):
+        st = getattr(self, "_insp", None)
+        if st is not None:
+            out.setText("%d / 4" % val if st.section == "akko" else "%d%%" % val)
+        self.bridge.send(cmd(val))
 
-    def _anim_changed(self, i):
-        if i < 0:
-            return
-        v = self.c.view()
-        per = {k: dict(c) for k, c in (v.get("per") or {}).items()}
-        item = dict(per.get(v["effect"], {}))
-        item.update({k: s.value() / 100.0 for k, (s, _) in self.sliders.items()})
-        item["anim"] = self.anim_box.itemData(i)
-        per[v["effect"]] = item
-        self.c.change({"per": per})
+    def pick_color(self):
+        st = getattr(self, "_insp", None)
+        cur = st.color if st is not None else None
+        start = QColor(cur if isinstance(cur, str) and cur.startswith("#") else tokens.ACCENT_PRIMARY)
+        col = QColorDialog.getColor(start, self, "Pick a colour")
+        if col.isValid():
+            self.bridge.send(UI.SetColor(col.name()))
+        else:
+            self.bridge.refresh()               # vazgeçildi: düğmelerin işaretini eski haline getir
 
     def confirm_reset_all(self):
         box = QMessageBox(self)
-        box.setWindowTitle("Tüm ayarları varsayılana döndür")
-        box.setText("Bütün efektlerin hız, yoğunluk ve renk ayarları ile ekran koruyucu ayarı sıfırlanacak. "
-                    "Klavye Gökkuşağı efektine döner.")
+        box.setWindowTitle("Reset all settings")
+        box.setText("Speed, brightness and colour of every effect and the screensaver setting will be reset. "
+                    "The keyboard returns to the Rainbow effect.")
         box.setIcon(QMessageBox.Question)
-        ok = box.addButton("Varsayılana döndür", QMessageBox.AcceptRole)
-        box.addButton("Vazgeç", QMessageBox.RejectRole)
+        ok = box.addButton("Reset", QMessageBox.AcceptRole)
+        box.addButton("Cancel", QMessageBox.RejectRole)
         box.exec()
         if box.clickedButton() is ok:
             self.c.reset_all()
 
-    # ------------------------------------------------------------------ döngü
+    # ================================================================== durum -> arayüz
+    def _apply_inspector(self, st):
+        self._insp = st
+        busy = self.bridge.busy()
+        i = self.effect_box.findData(st.effect)
+        if i >= 0 and self.effect_box.currentIndex() != i:
+            self.effect_box.setCurrentIndex(i)
+        self.insp_desc.setText(st.desc)
+        for label, box, items, cur in ((self.anim_label, self.anim_box, st.anims, st.anim),
+                                       (self.sub_label, self.sub_box, st.subs, st.sub)):
+            box.blockSignals(True)
+            if [(box.itemData(k), box.itemText(k)) for k in range(box.count())] != list(items):
+                box.clear()
+                for a, name in items:
+                    box.addItem(name, a)
+            box.setCurrentIndex(max(0, box.findData(cur)))
+            box.blockSignals(False)
+            label.setVisible(bool(items))
+            box.setVisible(bool(items))
+        for key, sv in (("speed", st.speed), ("brightness", st.brightness)):
+            sld, out, lb = self.sliders[key]
+            if not sld.isSliderDown() and not busy:
+                sld.blockSignals(True)
+                sld.setRange(sv.lo, sv.hi)
+                sld.setValue(sv.value)
+                sld.blockSignals(False)
+                out.setText(sv.text)
+            for w in (sld, out, lb):
+                w.setVisible(sv.visible)
+        kinds = st.color_kinds
+        self.color_label.setVisible(bool(kinds))
+        self.btn_palette.setVisible("palette" in kinds)
+        self.btn_cycle.setVisible("cycle" in kinds)
+        self.btn_cycle.setText(st.cycle_label)
+        self.btn_single.setVisible("single" in kinds)
+        self.swatch_box.setVisible("single" in kinds)
+        self.color_note.setVisible(bool(kinds))
+        single = isinstance(st.color, str) and st.color.startswith("#")
+        self.btn_palette.setChecked(st.color is None)
+        self.btn_cycle.setChecked(st.color == CYCLE)
+        in_swatches = single and st.color.lower() in self.swatches
+        self.btn_single.setChecked(single and not in_swatches)
+        self.btn_single.setIcon(_color_dot(st.color if single else tokens.ACCENT_PRIMARY))
+        for hex_, b in self.swatches.items():
+            b.setChecked(single and st.color.lower() == hex_)
+        self.color_note.setText(st.color_note)
+        self.btn_reset_effect.setText("Reset mode to default" if st.section == "akko" else "Reset effect to default")
+
     def tick(self):
         e = self.c.engine
         s = self.c.settings
         sim = bool(s.get("sim_on"))
-        self.kb.set_frame(e.preview, e.color_hex, dimmed=not s["enabled"] and not sim, sim=sim, pixels=e.pixels)
+        if self.stage.isVisible():
+            self.kb.set_frame(e.preview, e.color_hex, dimmed=not s["enabled"] and not sim, sim=sim, pixels=e.pixels)
         if e.status != self._last_status:
             self._last_status = e.status
-            text, col = STATUS.get(e.status, (e.status, theme.MUTED))
+            text = UI.STATUS_EN.get(e.status, e.status)
+            col = STATUS_COLORS.get(e.status, theme.MUTED)
             self.status_text.setText(text)
+            self.device_status.setText(text)
             self.dot.setStyleSheet("background:%s;border-radius:4px;" % col)
         tags = (e.idle_active, e.active_effect, self.c.view()["effect"], sim)
         if tags != self._last_tags:
             self._last_tags = tags
             for key, card in self.cards.items():
                 if e.idle_active and key == e.active_effect:
-                    card.set_tag("ekran koruyucu", "idle")
+                    card.set_tag("screensaver", "idle")
                 elif sim and key == s["effect"] and key != self.c.view()["effect"]:
-                    card.set_tag("klavyede", "kb")
+                    card.set_tag("on keyboard", "kb")
                 else:
                     card.set_tag("", "")
         if self.c.version != self._seen_version:
             self._seen_version = self.c.version
             self.refresh()
         self._render_update()
-        self.side_light.sync()
-        exp = self.c.engine.experiment
-        if self.exp_text.text() != (self.c.engine.experiment_text or "Şu an çalışan bir test yok."):
-            self.exp_text.setText(self.c.engine.experiment_text or "Şu an çalışan bir test yok.")
+        if self._page == "devices":
+            self.side_light.sync()
+            own = self._own_mode_text()
+            if own != self.own_mode.text():
+                self.own_mode.setText(own)
+        exp = e.experiment
+        text = e.experiment_text or "No test is running."
+        if self.exp_text.text() != text:
+            self.exp_text.setText(text)
         self.btn_exp_stop.setEnabled(exp is not None)
-        self.btn_fast.setEnabled(exp is None)
-        self.btn_kesisme.setEnabled(exp is None)
-        self.btn_dalga.setEnabled(exp is None)
-        self.btn_renk2.setEnabled(exp is None)
-        self.btn_ayri.setEnabled(exp is None)
-        self.btn_yan.setEnabled(exp is None)
-        own = self._own_mode_text()
-        if own != self.own_mode.text():
-            self.own_mode.setText(own)
+        for b in self.lab_buttons:
+            b.setEnabled(exp is None)
 
     def refresh(self):
         s, v = self.c.settings, self.c.view()
         sim = bool(s.get("sim_on"))
-        for key, card in self.cards.items():
-            card.set_selected(key == v["effect"])
         eff = v["effect"]
-        self._last[self.groups[eff][0]] = eff
-        if eff != self._shown_effect:                 # seçili efektin bölümünü göster
+        for key, card in self.cards.items():
+            card.set_selected(key == eff)
+        if eff != self._shown_effect:
             self._shown_effect = eff
-            self._show_section(self.groups[eff][0])
-        if eff in AKKO:
-            self._refresh_akko(eff)
-            self.akko_details.show()
-            self.akko_empty.hide()
-            self.details.hide()                       # CustomRGB listesinde seçili efekt yok
-            self._details_for = None
-        else:
-            self._refresh_custom_colors(eff)
-            self.akko_details.hide()                  # AkkoRGB listelerinde seçili mod yok
-            self.akko_empty.show()
-            for box in self.akko_boxes.values():
-                box.setCurrentIndex(0)
-        cfg = self.c.effect_cfg()
-        anims = EFFECT_ANIMS.get(v["effect"]) or []
-        self.anim_box.blockSignals(True)
-        if [self.anim_box.itemData(i) for i in range(self.anim_box.count())] != [a for a, _ in anims]:
-            self.anim_box.clear()
-            for a, name in anims:
-                self.anim_box.addItem(name, a)
-        self.anim_box.setCurrentIndex(max(0, self.anim_box.findData(cfg.get("anim"))))
-        self.anim_box.blockSignals(False)
-        self.anim_label.setVisible(bool(anims))
-        self.anim_box.setVisible(bool(anims))
-        for key, (sl, out) in self.sliders.items():
-            if not sl.isSliderDown() and not self._pending.isActive():
-                sl.blockSignals(True)
-                sl.setValue(int(round(cfg[key] * 100)))
-                sl.blockSignals(False)
-                out.setText("%d%%" % sl.value())
-        cur = (v.get("colors") or {}).get(v["effect"])
-        if eff not in AKKO:
-            self._place_details(eff)
-        self.btn_palette.setChecked(cur is None)
-        self.btn_cycle.setChecked(cur == CYCLE)
-        single = bool(cur) and cur != CYCLE
-        self.btn_single.setChecked(single)
-        self.btn_single.setIcon(_color_dot(cur if single else "#ff4a1c"))
-        live = EFFECT_COLORS.get(eff) == "live"
-        self.color_note.setText(
-            "Her nefeste klavye başka bir renge geçer." if live and cur == CYCLE else
-            "Bütün klavye bu renkte aydınlanıp kararır." if live else
-            "Renkleri klavye kendisi sürekli döndürür. Önizlemedeki döngü temsilidir." if cur == CYCLE else
-            "Çubuklar bu renkte, tek renk çizilir." if cur else
-            "Renkleri klavye kendisi seçer, buradaki önizleme renkleri temsilidir.")
+            self._show_section(self.groups.get(eff, "custom"))
+        self.bridge.refresh()
         for w, val in ((self.idle_on, s["idle_on"]), (self.autostart, self.c.autostart()),
                        (self.auto_update, s.get("auto_update", True)), (self.sim_switch, sim)):
             w.blockSignals(True)
@@ -684,7 +777,7 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.idle_effect.blockSignals(False)
         self.idle_min.setEnabled(s["idle_on"])
         self.idle_effect.setEnabled(s["idle_on"])
-        self.power.setText("Işıkları durdur" if s["enabled"] else "Işıkları başlat")
+        self.power.setText("Stop lights" if s["enabled"] else "Start lights")
         self.power.setProperty("stopped", not s["enabled"])
         self.power.style().unpolish(self.power)
         self.power.style().polish(self.power)
@@ -694,79 +787,33 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.btn_apply.setEnabled(differs)
         self.btn_reset.setEnabled(differs)
         self.sim_text.setText(
-            ("Denediğin ayarlar yalnızca burada görünüyor. Klavyen %s efektini göstermeye devam ediyor."
-             % ALL_NAMES[s["effect"]]) if differs else
-            "Efekt, renk, hız ya da yoğunluk seç. Klavyene uygulamadan önce burada görürsün.")
-        self.hint.setText("Bu animasyonu klavye kendisi çizer. Ekrandaki klavyede gördüğün temsili bir canlandırma."
+            ("Changes are shown only here. Your keyboard keeps showing %s." % EN.effect_name(s["effect"]))
+            if differs else "Pick an effect, colour, speed or brightness. You'll see it here before applying it.")
+        self.save_state.setText("\u25CF Not applied to the keyboard (simulation)" if differs else
+                                "Changes apply to the keyboard instantly.")
+        self.hint.setText("The keyboard draws this animation itself; the on-screen keyboard shows a representation."
                           if eff in AKKO else
-                          "Tuşlara tıklayarak ya da klavyende yazarak denediğin efektin tepkisini görebilirsin."
-                          if sim else "Gerçek klavyende ne yanıyorsa burada da o yanar. "
-                                      "Tuşlara tıklayarak efekti buradan da deneyebilirsin.")
+                          "Click keys or type on your keyboard to see how the effect reacts." if sim else
+                          "What lights up on your keyboard lights up here too. Click keys to try the effect.")
         self.close_note.setText(
-            "Pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder. "
-            "Tamamen kapatmak için simgeye sağ tıklayıp Çıkış'ı seç." if self.background else
-            "Pencereyi kapatınca klavye eski ışığına döner.")
+            "Closing the window keeps the app running in the tray next to the clock. "
+            "To quit completely, right-click the icon and choose Quit." if self.background else
+            "Closing the window returns the keyboard to its own lighting.")
 
-    def _place_details(self, key):
-        if self._details_for == key:
-            return
-        for c in self.columns.values():
-            c.removeWidget(self.details)
-        col = self.columns[self.groups[key]]
-        col.insertWidget(col.indexOf(self.cards[key]) + 1, self.details)
-        self.details.show()
-        self.effect_desc.setText(self.descs[key])
-        self._details_for = key
-
-    def _refresh_custom_colors(self, key):
-        """Renk seçenekleri efekte göre: hepsi / canlı (döngü + tek renk) / yok."""
-        kind = EFFECT_COLORS.get(key, "all")
-        self.color_label.setVisible(kind != "none")
-        self.btn_palette.setVisible(kind == "all")
-        self.btn_cycle.setVisible(kind != "none")
-        self.btn_cycle.setText("Her nefeste başka renk" if kind == "live" else "Renk döngüsü")
-        for w in (self.btn_single, self.color_note):
-            w.setVisible(kind != "none")
-
-    def _refresh_akko(self, key):
-        m, it = AKKO[key], self.c.akko_item(key)
-        for box in self.akko_boxes.values():
-            box.setCurrentIndex(max(0, box.findData(key)))
-        self.akko_desc.setText(m["desc"])
-        self.akko_sub.blockSignals(True)
-        self.akko_sub.clear()
-        for val, name in m["subs"]:
-            self.akko_sub.addItem(name, val)
-        self.akko_sub.setCurrentIndex(max(0, self.akko_sub.findData(it.get("sub"))))
-        self.akko_sub.blockSignals(False)
-        for w in (self.akko_sub_label, self.akko_sub):
-            w.setVisible(bool(m["subs"]))
-        for w in (self.akko_color_label, self.btn_isilti, self.btn_akko_color):
-            w.setVisible(m["color"])
-        self.btn_isilti.setChecked(it["isilti"])
-        self.btn_akko_color.setChecked(not it["isilti"])
-        self.btn_akko_color.setIcon(_color_dot(it["color"]))
-        for k, (sld, out, lb) in self.akko_sliders.items():
-            if not sld.isSliderDown() and not self._akko_pending.isActive():
-                sld.blockSignals(True)
-                sld.setValue(it[k])
-                sld.blockSignals(False)
-                out.setText("%d / 4" % it[k])
-            vis = k != "speed" or m["speed"]
-            for w in (sld, out, lb):
-                w.setVisible(vis)
+    def _update_load(self):
+        cpu, ram = self._load.sample()
+        self.cpu_label.setText("CPU %s" % ("–" if cpu is None else "%.1f%%" % cpu))
+        self.ram_label.setText("RAM %s" % ("–" if ram is None else "%.0f%%" % ram))
 
     def _own_mode_text(self):
         kb = getattr(self.c.engine, "kb", None)
         p = getattr(kb, "saved", None)
         if not p:
-            return ("Klavyeye bağlanınca, uygulama açılmadan önce klavyede seçili olan ışık modunun "
-                    "değerleri burada görünür.")
-        return ("Mod %d, hız %d, parlaklık %d, seçenek %d (0x%02X), renk %d, %d, %d. "
-                "Klavyenin kendi modlarını uygulamaya eklemek için bu satırı paylaşabilirsin."
+            return "Once connected, the lighting mode the keyboard had before the app started appears here."
+        return ("Mode %d, speed %d, brightness %d, option %d (0x%02X), colour %d, %d, %d."
                 % (p[0], p[1], p[2], p[3], p[3], p[4], p[5], p[6]))
 
-    # ------------------------------------------------------------------ pencere
+    # ================================================================== pencere
     def show_and_raise(self):
         self.showNormal()
         self.raise_()
@@ -778,8 +825,8 @@ class MainWindow(UpdateMixin, QMainWindow):
             self.hide()
             if not self._tray_hint_shown and hasattr(self, "tray"):
                 self._tray_hint_shown = True
-                self.tray.showMessage(APP_TITLE, "Arka planda çalışmaya devam ediyor. "
-                                                 "Tamamen kapatmak için simgeye sağ tıklayıp Çıkış'ı seç.",
+                self.tray.showMessage(APP_TITLE, "Still running in the background. "
+                                                 "To quit completely, right-click the icon and choose Quit.",
                                       theme.app_icon(), 4000)
         else:
             ev.accept()

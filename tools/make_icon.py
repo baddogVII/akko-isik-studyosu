@@ -1,18 +1,23 @@
-"""Exe simgesini (.ico) Pillow ile çizer: koyu tuş üstünde üç parlayan çubuk."""
+"""Exe simgesini (.ico) Pillow ile çizer: koyu çekirdek ve altın-kehribar korona halkası (Eclypse)."""
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 
 def draw(s):
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    big = s * 4                                    # yumuşak kenarlar için büyük çizip küçült
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    g = ImageDraw.Draw(glow)
+    c = big / 2
+    g.ellipse([c - big * .46, c - big * .46, c + big * .46, c + big * .46], fill=(255, 122, 26, 150))
+    glow = glow.filter(ImageFilter.GaussianBlur(big * .05))
+    im.alpha_composite(glow)
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([s * .04, s * .04, s * .96, s * .96], radius=s * .2, fill=(36, 33, 58, 255),
-                        outline=(70, 66, 104, 255), width=max(1, s // 32))
-    for i, (h, col) in enumerate(((.38, (255, 92, 147)), (.62, (255, 138, 92)), (.48, (255, 209, 102)))):
-        x0 = s * (.2 + i * .22)
-        d.rounded_rectangle([x0, s * (.8 - h), x0 + s * .16, s * .8], radius=s * .05, fill=col + (255,))
-    return im
+    d.ellipse([c - big * .38, c - big * .38, c + big * .38, c + big * .38], fill=(245, 183, 0, 255))
+    d.ellipse([c - big * .35, c - big * .35, c + big * .35, c + big * .35], fill=(255, 214, 102, 255))
+    d.ellipse([c - big * .31, c - big * .31, c + big * .31, c + big * .31], fill=(11, 13, 18, 255))
+    return im.resize((s, s), Image.LANCZOS)
 
 
 if __name__ == "__main__":

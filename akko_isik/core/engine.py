@@ -69,30 +69,30 @@ def _hex(rgb):
 LIVE_PARAMS = [21, 4, 4, 0x07, 0, 0, 0]
 
 # Deneysel: hızlı renk komutu (0x0E) testi. (bitiş saniyesi, yazı)
-FAST_STEPS = [(6.0, "1/4: kırmızı, yeşil, mavi (ikişer saniye)"), (12.0, "2/4: yumuşak renk geçişi"),
-              (18.0, "3/4: beyaz nefes (3 kez)"), (20.4, "4/4: 3 kez kırmızı yanıp sönme")]
+FAST_STEPS = [(6.0, "1/4: red, green, blue (2 s each)"), (12.0, "2/4: smooth colour blend"),
+              (18.0, "3/4: white breathing (3 times)"), (20.4, "4/4: 3 red blinks")]
 
 
 # Deneysel: Kesişme alt modu (müzik modu, seçenek 0x2_): 6 satır, satır başına 2 bant, satırlar soldan dolar.
 KESISME_PARAMS = music_params((0, 255, 0), option=2)
-KESISME_STEPS = [(5.0, "1/4: her satırda yalnızca ilk bant dolu. Satır başına 5 tuş bekleniyor (Esc–F4 genişliği)."),
-                 (10.0, "2/4: her satırda iki bant dolu. Satır başına 10 tuş bekleniyor (Esc–F9 genişliği)."),
-                 (16.0, "3/4: merdiven. Üst satır boş, aşağı indikçe birer tuş artar (en alt satırda 5 tuş)."),
-                 (24.0, "4/4: bütün satırlar soldan sağa yavaşça dolup boşalır.")]
+KESISME_STEPS = [(5.0, "1/4: only the first band of each row is full. Expect 5 keys per row (Esc to F4)."),
+                 (10.0, "2/4: both bands of each row are full. Expect 10 keys per row (Esc to F9)."),
+                 (16.0, "3/4: staircase. Top row empty, one more key per row going down (5 keys on the bottom)."),
+                 (24.0, "4/4: every row slowly fills and empties from left to right.")]
 
 
 # Deneysel: AkkoRGB Dalga'nın (mod 4) alt mod değerleri. Cloud Driver yalnızca 2 (aşağı) ve 3 (yukarı) kullanıyor;
 # 0 ve 1'in yatay (soldan sağa / sağdan sola) olup olmadığı denenir.
-DALGA_STEPS = [(s * 6.0 + 6.0, s, "%d/4: Dalga, alt mod %d. Dalga hangi yöne akıyor? (%s)" % (s + 1, s, note))
-               for s, note in enumerate(("bilinmiyor", "bilinmiyor", "Cloud Driver'da Aşağı", "Cloud Driver'da Yukarı"))]
+DALGA_STEPS = [(s * 6.0 + 6.0, s, "%d/4: Wave, sub-mode %d. Which way does the wave flow? (%s)" % (s + 1, s, note))
+               for s, note in enumerate(("unknown", "unknown", "Down in Cloud Driver", "Up in Cloud Driver"))]
 
 
 # Deneysel: müzik modunun renk ayarı 2 ("kırmızı-yeşil karışık"). Renk çubuğun yüksekliğine mi bağlı?
 RENK2_PARAMS = [20, 4, 4, 0x02, 180, 180, 180]
-RENK2_STEPS = [(8.0, "1/3: merdiven. Sütunlar soldan sağa 1, 2, 3, 4, 5, 6 yükseklikte tekrar eder. Renk yüksekliğe "
-                     "göre mi değişiyor (örneğin altta yeşil, üstte kırmızı)?"),
-               (14.0, "2/3: bütün sütunlar tam dolu. Hangi renkleri görüyorsun? Satıra göre mi, sütuna göre mi değişiyor?"),
-               (20.0, "3/3: bütün sütunlar alçak (2 seviye). Çubukların dışındaki tuşlar da yanıyor mu?")]
+RENK2_STEPS = [(8.0, "1/3: staircase. Columns repeat heights 1 to 6 from left to right. Does the colour depend on "
+                     "height (e.g. green at the bottom, red at the top)?"),
+               (14.0, "2/3: every column is full. Which colours do you see? Do they change by row or by column?"),
+               (20.0, "3/3: every column is low (level 2). Do the keys outside the bars light up too?")]
 
 
 def renk2_cols(t):
@@ -108,11 +108,11 @@ def renk2_cols(t):
 
 # Deneysel: müzik modunun Ayrı alt modu (seçenek 0x1_), Kesişme testi gibi tuş tuş ölçmek için. Yeşil.
 AYRI_PARAMS = music_params((0, 255, 0), option=1)
-AYRI_STEPS = [(6.0, "1/4: her satırda yalnızca ilk bant dolu. Her satırda yanan ilk ve son tuşu not et."),
-              (12.0, "2/4: her satırda yalnızca ikinci bant dolu. Yanan bölge birinciden farklı mı?"),
-              (18.0, "3/4: her satırda iki bant da dolu."),
-              (26.0, "4/4: merdiven. İlk bant en üst satırda 1, her satır aşağı indikçe 1 artar. Her satırda kaç tuş "
-                     "yanıyor?")]
+AYRI_STEPS = [(6.0, "1/4: only the first band of each row is full. Note the first and last lit key of each row."),
+              (12.0, "2/4: only the second band of each row is full. Is the lit area different from step 1?"),
+              (18.0, "3/4: both bands of each row are full."),
+              (26.0, "4/4: staircase. The first band is 1 on the top row and grows by 1 per row. How many keys light "
+                     "up in each row?")]
 
 
 def ayri_bands(t):
@@ -139,8 +139,8 @@ SLED_SHOW = 10.0
 
 def sled_text(p):
     """Yan ışık ayarının okunur hali."""
-    color = "Işıltı" if p[3] & 0x0F == 0x07 else "#%02x%02x%02x" % tuple(p[4:7])
-    return "%s, hız %d, parlaklık %d, renk %s" % (SLED_MODES.get(p[0], "bilinmeyen %d" % p[0]), p[1], p[2], color)
+    color = "Dazzle" if p[3] & 0x0F == 0x07 else "#%02x%02x%02x" % tuple(p[4:7])
+    return "%s, speed %d, brightness %d, colour %s" % (SLED_MODES.get(p[0], "unknown %d" % p[0]), p[1], p[2], color)
 
 
 def kesisme_keys(level):
@@ -292,22 +292,22 @@ class Engine(threading.Thread):
         if exp.get("phase") is None:
             old = self.kb.read_sled()
             if old is None:
-                self.stop_experiment("Yan ışık ayarı okunamadı; klavyeye hiçbir şey yazılmadı.")
+                self.stop_experiment("Could not read the side light setting; nothing was written to the keyboard.")
                 return
             exp["old"] = old
             self.sled_restore = list(old) if valid_sled(old) else list(SLED_FACTORY)
             if not self.kb.write_sled(SLED_TEST):
                 self.sled_restore = None
-                self.stop_experiment("Yan ışık ayarı yazılamadı. Okunan ayar: %s." % sled_text(old))
+                self.stop_experiment("Could not write the side light setting. Setting read: %s." % sled_text(old))
                 return
             exp["phase"], exp["t_show"] = "show", time.monotonic()
-            self.experiment_text = ("1/2: yan ışık MAVİ ve sürekli yanıyor olmalı (yaklaşık 10 sn). Okunan eski ayar: %s."
+            self.experiment_text = ("1/2: the side light should be solid BLUE (about 10 s). Old setting read: %s."
                                     % sled_text(old))
         elif exp["phase"] == "show" and now - exp["t_show"] >= SLED_SHOW:
-            self.experiment_text = "2/2: eski yan ışık ayarı geri yükleniyor..."
+            self.experiment_text = "2/2: restoring the old side light setting..."
             self._sled_restore_now()
             self._sled_read = True
-            self.stop_experiment("Yan ışık testi bitti, eski ayar geri yüklendi (%s). Yan ışık eski haline döndü mü?"
+            self.stop_experiment("Side light test finished; old setting restored (%s). Did it return to normal?"
                                  % sled_text(exp["old"]))
 
     def _sled_settings_step(self):
@@ -373,7 +373,7 @@ class Engine(threading.Thread):
                     t = now - exp["t0"]
                     step = next((st for st in DALGA_STEPS if t < st[0]), None)
                     if step is None:
-                        self.stop_experiment("Dalga yön testi bitti.")
+                        self.stop_experiment("Wave direction test finished.")
                     else:
                         want = [4, 2, 4, (step[1] << 4) | 0x07, 0, 0, 0]
                         self.experiment_text = step[2]
@@ -382,7 +382,7 @@ class Engine(threading.Thread):
                     t = now - exp["t0"]
                     bands = kesisme_bands(t)
                     if bands is None:
-                        self.stop_experiment("Kesişme testi bitti.")
+                        self.stop_experiment("Cross test finished.")
                     else:
                         want = KESISME_PARAMS
                         self.experiment_text = next(txt for end, txt in KESISME_STEPS if t < end)
@@ -391,7 +391,7 @@ class Engine(threading.Thread):
                     t = now - exp["t0"]
                     c2 = renk2_cols(t)
                     if c2 is None:
-                        self.stop_experiment("Renk 2 testi bitti.")
+                        self.stop_experiment("Colour 2 test finished.")
                     else:
                         want = RENK2_PARAMS
                         self.experiment_text = next(txt for end, txt in RENK2_STEPS if t < end)
@@ -400,7 +400,7 @@ class Engine(threading.Thread):
                     t = now - exp["t0"]
                     bands = ayri_bands(t)
                     if bands is None:
-                        self.stop_experiment("Ayrı alt mod testi bitti.")
+                        self.stop_experiment("Split test finished.")
                     else:
                         want = AYRI_PARAMS
                         self.experiment_text = next(txt for end, txt in AYRI_STEPS if t < end)
@@ -409,7 +409,7 @@ class Engine(threading.Thread):
                     t = now - exp["t0"]
                     rgb = fast_test_color(t)
                     if rgb is None:
-                        self.stop_experiment("Hızlı renk testi bitti.")
+                        self.stop_experiment("Fast colour test finished.")
                     else:
                         live, want = rgb, LIVE_PARAMS
                         self.experiment_text = next(txt for end, txt in FAST_STEPS if t < end)
@@ -613,7 +613,7 @@ class Controller:
         self._changed(save=False)
 
     def stop_experiment(self):
-        self.engine.stop_experiment("Durduruldu.")
+        self.engine.stop_experiment("Stopped.")
         self._changed(save=False)
 
     def shutdown(self):

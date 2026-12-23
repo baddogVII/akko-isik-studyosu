@@ -73,6 +73,61 @@ def idle_seconds():
     return ((now - li.dwTime) & 0xFFFFFFFF) / 1000.0
 
 
+class SystemLoad:
+    """İşlemci ve bellek kullanımı (yüzde), arayüzün alt köşesi için. Ek paket gerektirmez: Windows'ta
+    GetSystemTimes / GlobalMemoryStatusEx, Linux'ta /proc. sample() iki çağrı arasındaki işlemci yükünü verir."""
+
+    def __init__(self):
+        self._prev = None
+
+    def _cpu_times(self):
+        if IS_WIN:
+            import ctypes
+            from ctypes import wintypes
+            idle, kernel, user = wintypes.FILETIME(), wintypes.FILETIME(), wintypes.FILETIME()
+            if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+                return None
+            v = lambda f: (f.dwHighDateTime << 32) | f.dwLowDateTime
+            return v(idle), v(kernel) + v(user)          # kernel süresi boşta süreyi de içerir
+        try:
+            with open("/proc/stat") as f:
+                parts = [int(x) for x in f.readline().split()[1:]]
+            return parts[3] + parts[4], sum(parts)
+        except (OSError, ValueError, IndexError):
+            return None
+
+    def _ram(self):
+        if IS_WIN:
+            import ctypes
+
+            class MEM(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + \
+                           [(n, ctypes.c_ulonglong) for n in ("total", "avail", "ptotal", "pavail", "vtotal",
+                                                              "vavail", "xavail")]
+            m = MEM()
+            m.dwLength = ctypes.sizeof(MEM)
+            return float(m.dwMemoryLoad) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else None
+        try:
+            info = {}
+            with open("/proc/meminfo") as f:
+                for line in f:
+                    k, v = line.split(":", 1)
+                    info[k] = int(v.split()[0])
+            return 100.0 * (1 - info["MemAvailable"] / info["MemTotal"])
+        except (OSError, ValueError, KeyError, ZeroDivisionError):
+            return None
+
+    def sample(self):
+        """(cpu %, ram %); bilinmeyen değer None. İlk çağrıda cpu None (karşılaştıracak örnek yok)."""
+        cpu, now = None, self._cpu_times()
+        if now and self._prev:
+            idle, total = now[0] - self._prev[0], now[1] - self._prev[1]
+            if total > 0:
+                cpu = max(0.0, min(100.0, 100.0 * (1 - idle / total)))
+        self._prev = now
+        return cpu, self._ram()
+
+
 def start_power_watch(on_suspend, on_resume):
     """Uyku/uyanma bildirimi (pencere gerektirmez). on_suspend Windows'un iş parçacığında çağrılır ve uyku,
     o dönene kadar (en fazla ~2 sn) bekler. Kayıt tanıtıcısı döner; başarısızsa RuntimeError."""

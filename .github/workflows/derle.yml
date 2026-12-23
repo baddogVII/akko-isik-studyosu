@@ -43,19 +43,19 @@ jobs:
         run: python main.py --ekran-goruntusu ekran/kaynak
 
       - name: Exe simgesi
-        run: python tools/make_icon.py akko.ico
+        run: python tools/make_icon.py eclypse.ico
 
       - name: Exe derle
-        run: python -m PyInstaller --noconfirm --onefile --windowed --name AkkoIsikStudyosu --icon akko.ico --hidden-import hid main.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name EclypseRGB --icon eclypse.ico --add-data "akko_isik/ui/theme.qss:akko_isik/ui" --hidden-import hid main.py
 
       - name: Exe duman testi
         shell: pwsh
         run: |
           $out = Join-Path $PWD "ekran\exe"
-          $p = Start-Process -FilePath "dist\AkkoIsikStudyosu.exe" -ArgumentList "--ekran-goruntusu", "`"$out`"" -PassThru
+          $p = Start-Process -FilePath "dist\EclypseRGB.exe" -ArgumentList "--ekran-goruntusu", "`"$out`"" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "exe zaman aşımına uğradı" }
           if (-not (Test-Path (Join-Path $out "08_durduruldu.png"))) { throw "exe ekran görüntüsü üretmedi" }
-          "{0:N1} MB" -f ((Get-Item dist\AkkoIsikStudyosu.exe).Length / 1MB) | Tee-Object -FilePath ekran\exe_boyutu.txt
+          "{0:N1} MB" -f ((Get-Item dist\EclypseRGB.exe).Length / 1MB) | Tee-Object -FilePath ekran\exe_boyutu.txt
 
       - name: Ekran görüntülerini ci-ekran dalına koy
         if: always()
@@ -65,7 +65,7 @@ jobs:
           cp -r ekran/. /tmp/out/ 2>/dev/null || true
           # Önizleme exe'si GitHub sürümlerinde yayınlanmaz; yalnızca bu teknik dalda taşınır
           case "${{ github.ref }}" in refs/heads/onizleme/*)
-            cp dist/AkkoIsikStudyosu.exe /tmp/out/AkkoIsikStudyosu-Onizleme.exe 2>/dev/null || true;; esac
+            cp dist/EclypseRGB.exe /tmp/out/EclypseRGB-Onizleme.exe 2>/dev/null || true;; esac
           cd /tmp/out
           echo "${{ github.sha }} ${{ github.ref_name }} ${{ job.status }}" > SHA.txt
           git init -q -b ci-ekran
@@ -77,8 +77,8 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: AkkoIsikStudyosu-exe
-          path: dist/AkkoIsikStudyosu.exe
+          name: EclypseRGB-exe
+          path: dist/EclypseRGB.exe
 
       - name: Eski önizleme sürümünü kaldır (önizlemeler artık GitHub'da yayınlanmıyor)
         if: startsWith(github.ref, 'refs/heads/onizleme/')
@@ -112,8 +112,8 @@ jobs:
         shell: bash
         run: |
           cd dist
-          sha256sum AkkoIsikStudyosu.exe | sed 's/ \*/  /' > AkkoIsikStudyosu.exe.sha256
-          cat AkkoIsikStudyosu.exe.sha256
+          sha256sum EclypseRGB.exe | sed 's/ \*/  /' > EclypseRGB.exe.sha256
+          cat EclypseRGB.exe.sha256
 
       - name: Sürümü yayınla
         if: steps.surum.outputs.yayinla == 'true'
@@ -123,8 +123,8 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: v${{ steps.surum.outputs.ver }}
           files: |
-            dist/AkkoIsikStudyosu.exe
-            dist/AkkoIsikStudyosu.exe.sha256
+            dist/EclypseRGB.exe
+            dist/EclypseRGB.exe.sha256
           body_path: surum_notlari/v${{ steps.surum.outputs.ver }}.md
           prerelease: ${{ steps.surum.outputs.on == 'true' }}
 
@@ -135,7 +135,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.surum.outputs.ver }}"
-          gh release upload "$TAG" dist/AkkoIsikStudyosu.exe dist/AkkoIsikStudyosu.exe.sha256 --clobber
+          gh release upload "$TAG" dist/EclypseRGB.exe dist/EclypseRGB.exe.sha256 --clobber
           gh release edit "$TAG" --notes-file "surum_notlari/$TAG.md"
           git tag -f "$TAG" "$GITHUB_SHA"
           git push -f origin "refs/tags/$TAG"

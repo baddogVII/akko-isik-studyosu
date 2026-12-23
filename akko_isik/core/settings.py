@@ -7,8 +7,9 @@ Efekt ayarları efekt başına tutulur:
 import copy
 import json
 import os
+import shutil
 
-from .. import APP_NAME
+from .. import APP_NAME, LEGACY_APP_NAME, MAIN_APP_NAME
 from .akko_modes import AKKO_KEYS, clean_item as _clean_akko
 from .effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_KEYS
 from .protocol import parse_hex
@@ -111,6 +112,15 @@ def sim_from(settings):
 def app_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     p = os.path.join(base, APP_NAME)
+    if not os.path.isdir(p):                # Eclypse adına geçiş: eski klasördeki ayarlar bir kez kopyalanır
+        old = os.path.join(base, APP_NAME.replace(MAIN_APP_NAME, LEGACY_APP_NAME))
+        os.makedirs(p, exist_ok=True)
+        src = os.path.join(old, "ayarlar.json")
+        if os.path.isfile(src):
+            try:
+                shutil.copyfile(src, os.path.join(p, "ayarlar.json"))
+            except OSError:
+                pass
     os.makedirs(p, exist_ok=True)
     return p
 

@@ -1,0 +1,106 @@
+/* Eclypse RGB stil sayfası. @ad yer tutucuları tokens.py'deki değerlerle doldurulur (theme.py). */
+
+QMainWindow, QDialog, QWidget#canvas, QScrollArea, QScrollArea > QWidget > QWidget, QStackedWidget#pages {
+    background: @bg_canvas;
+}
+QWidget { color: @text_primary; font-family: "@body_font"; font-size: 10pt; }
+QLabel { background: transparent; }
+
+/* Sol menü */
+QFrame#rail { background: @bg_surface; border: none; border-right: 1px solid @border_subtle; }
+QLabel#brand { font-family: "@display_font"; font-size: 17pt; font-weight: 700; color: @text_primary; }
+QLabel#brandTag { color: @text_disabled; font-size: 8.5pt; letter-spacing: 1px; }
+QPushButton#nav { text-align: left; border: none; border-radius: @radius_small_px; padding: 8px 12px;
+                  color: @text_secondary; font-size: 10.5pt; background: transparent; }
+QPushButton#nav:hover { background: @bg_elevated; color: @text_primary; }
+QPushButton#nav:checked { background: @bg_elevated; color: @accent_primary; font-weight: 600; }
+QFrame#telemetry { border-top: 1px solid @border_subtle; }
+QLabel#telemetryHead { color: @text_disabled; font-size: 8.5pt; }
+QLabel#telemetryValue { color: @text_secondary; font-size: 9pt; }
+
+/* Sağ panel */
+QFrame#inspector { background: @bg_surface; border: none; border-left: 1px solid @border_subtle; }
+QLabel#field { color: @text_secondary; font-size: 9pt; }
+QLabel#readout { color: @accent_primary; font-size: 9pt; font-weight: 600; }
+
+/* Orta alan */
+QLabel#h1 { font-family: "@display_font"; font-size: 15pt; font-weight: 600; }
+QLabel#h2 { font-family: "@display_font"; font-size: 11.5pt; font-weight: 600; }
+QLabel#muted, QLabel#version, QLabel#note, QLabel#hint { color: @text_secondary; }
+QLabel#version { font-size: 9pt; color: @text_disabled; }
+QLabel#note, QLabel#hint { font-size: 9pt; }
+QFrame#stage { background: @bg_canvas; border: 1px solid @border_subtle; border-radius: 14px; }
+QFrame#card { background: @bg_surface; border: 1px solid @border_subtle; border-radius: @radius_px; }
+QLabel#tagKb { color: @text_secondary; border: 1px solid @border_subtle; border-radius: 4px; padding: 1px 5px;
+               font-size: 8pt; }
+QLabel#tagIdle { color: @bg_canvas; background: @accent_primary; border-radius: 4px; padding: 1px 5px; font-size: 8pt; }
+QLabel#placeholder { color: @text_secondary; font-size: 10.5pt; }
+
+/* Düğmeler */
+QPushButton { background: @bg_elevated; border: 1px solid @border_subtle; border-radius: @radius_small_px;
+              padding: 6px 14px; color: @text_primary; }
+QPushButton:hover { border-color: @accent_primary; }
+QPushButton:disabled { color: @text_disabled; border-color: @border_subtle; background: @bg_surface; }
+QPushButton#primary { background: @accent_primary; color: @bg_canvas; border-color: @accent_primary; font-weight: 600; }
+QPushButton#primary:hover { background: @accent_secondary; border-color: @accent_secondary; }
+QPushButton#primary:disabled { background: #4A3D12; border-color: #4A3D12; color: #1B212E; }
+QPushButton#power { background: transparent; }
+QPushButton#power[stopped="true"] { border-color: @accent_secondary; color: @accent_secondary; }
+QPushButton#segment { border-radius: @radius_small_px; padding: 6px 18px; color: @text_secondary; background: transparent;
+                      font-family: "@display_font"; font-size: 10.5pt; }
+QPushButton#segment:checked { background: @bg_elevated; color: @accent_primary; border-color: @accent_primary; }
+QPushButton#palette { border-radius: 13px; padding: 3px 11px; color: @text_secondary; background: transparent; }
+QPushButton#palette:checked { border-color: @accent_primary; color: @text_primary; background: @bg_elevated; }
+QPushButton#swatch { border-radius: 11px; padding: 0; min-width: 22px; max-width: 22px; min-height: 22px;
+                     max-height: 22px; border: 2px solid @bg_surface; }
+QPushButton#swatch:checked { border: 2px solid @text_primary; }
+QPushButton#swatch:hover { border: 2px solid @accent_primary; }
+
+/* Efekt listesi */
+QFrame#effect { border: none; border-left: 3px solid transparent; border-radius: 0;
+                border-top-right-radius: @radius_small_px; border-bottom-right-radius: @radius_small_px;
+                background: transparent; }
+QFrame#effect:hover { background: @bg_surface; }
+QFrame#effect[selected="true"] { background: @bg_elevated; border-left-color: @accent_primary; }
+QFrame#effect QLabel#effName { font-size: 10.5pt; }
+QFrame#effect[selected="true"] QLabel#effName { color: @accent_primary; font-weight: 600; }
+QFrame#effect QLabel#effArrow { color: @text_disabled; font-size: 9pt; }
+QFrame#effect[selected="true"] QLabel#effArrow { color: @accent_primary; }
+QLabel#effDesc { color: @text_secondary; font-size: 9pt; }
+QFrame#simbar { background: @bg_surface; border: 1px solid @border_subtle; border-left: 3px solid @accent_primary;
+                border-radius: @radius_small_px; }
+
+/* Sekmeler (Settings içinde) */
+QTabWidget::pane { border: none; }
+QTabBar { qproperty-drawBase: 0; }
+QTabBar::tab { background: transparent; color: @text_secondary; padding: 6px 2px 8px 2px; margin-right: 22px;
+               border: none; border-bottom: 2px solid transparent; font-size: 10.5pt; }
+QTabBar::tab:hover { color: @text_primary; }
+QTabBar::tab:selected { color: @text_primary; border-bottom-color: @accent_primary; }
+
+/* Girişler */
+QSlider::groove:horizontal { height: 4px; background: @border_subtle; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @accent_secondary,
+                               stop:1 @accent_primary); border-radius: 2px; }
+QSlider::handle:horizontal { background: @accent_primary; width: 14px; height: 14px; margin: -5px 0;
+                             border-radius: 7px; }
+QSlider::handle:horizontal:disabled, QSlider::sub-page:horizontal:disabled { background: @text_disabled; }
+QCheckBox { spacing: 8px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @border_subtle; border-radius: 4px;
+                       background: @bg_elevated; }
+QCheckBox::indicator:checked { background: @accent_primary; border-color: @accent_primary; }
+QSpinBox, QComboBox { background: @bg_elevated; border: 1px solid @border_subtle; border-radius: @radius_small_px;
+                      padding: 5px 8px; }
+QComboBox:hover, QSpinBox:hover { border-color: @accent_primary; }
+QComboBox:disabled { color: @text_disabled; }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox QAbstractItemView { background: @bg_elevated; selection-background-color: @border_subtle;
+                              selection-color: @accent_primary; border: 1px solid @border_subtle; outline: none; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: @border_subtle; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QMenu { background: @bg_surface; border: 1px solid @border_subtle; padding: 4px; }
+QMenu::item { padding: 5px 22px 5px 22px; border-radius: 4px; }
+QMenu::item:selected { background: @bg_elevated; color: @accent_primary; }
+QMenu::separator { height: 1px; background: @border_subtle; margin: 4px 8px; }
+QToolTip { background: @bg_elevated; color: @text_primary; border: 1px solid @border_subtle; }

@@ -16,11 +16,11 @@ import urllib.request
 
 from .. import REPO, __version__
 
-ASSET = "AkkoIsikStudyosu.exe"
+ASSET = "EclypseRGB.exe"
 SUM_ASSET = ASSET + ".sha256"         # parmak izi (SHA-256); CI sürümle birlikte yayınlar
 _STAGES = {"a": 0, "b": 1, "rc": 2, "": 3}
 _RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(a|b|rc)?(\d*)$")
-TMP_PREFIX = "AkkoIsikStudyosu_"      # güncelleme dosyaları her seferinde bu adla başlayan yeni bir klasöre iner
+TMP_PREFIX = "EclypseRGB_"      # güncelleme dosyaları her seferinde bu adla başlayan yeni bir klasöre iner
 
 
 def allowed_url(url):
@@ -60,7 +60,7 @@ def is_newer(candidate, current=__version__):
 
 
 def _get(url, timeout=10):
-    req = urllib.request.Request(url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__,
+    req = urllib.request.Request(url, headers={"User-Agent": "EclypseRGB/" + __version__,
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
@@ -133,12 +133,12 @@ def download(url, progress=None, sha256_url=None, opener=None):
     try:
         expected = None
         if sha256_url:
-            req = urllib.request.Request(sha256_url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
+            req = urllib.request.Request(sha256_url, headers={"User-Agent": "EclypseRGB/" + __version__})
             with opener(req, timeout=15) as r:
                 expected = parse_sum(r.read(4096))
             if expected is None:
                 raise OSError("Güncellemenin parmak izi okunamadı")
-        req = urllib.request.Request(url, headers={"User-Agent": "AkkoIsikStudyosu/" + __version__})
+        req = urllib.request.Request(url, headers={"User-Agent": "EclypseRGB/" + __version__})
         digest = hashlib.sha256()
         with opener(req, timeout=30) as r, open(part, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)

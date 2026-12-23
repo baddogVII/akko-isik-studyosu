@@ -34,6 +34,10 @@ class Effect:
         """Efekt klavyenin kendi bir modunu kullanıyorsa (mod, alt mod) döndürür; klavye kendisi çizer."""
         return None
 
+    def bands(self):
+        """Satır efektleri: Kesişme alt modunun 12 bandı (6 satır × 2, üst satır önce, 0..6) ya da None (sütunlar)."""
+        return None
+
     def live_override(self, t):
         """Efekt bir süreliğine bütün klavyeyi tek renge almak isterse (R, G, B) döndürür (ör. kırmızı uyarı)."""
         return None
@@ -442,6 +446,60 @@ class Nefes(Effect):
         return hsv(int(t / self.PERIOD) * 0.17 + 0.5, v)          # her nefeste başka renk
 
 
+class Muzik(Effect):
+    """Bilgisayarın çaldığı sese göre (core/audio.py). Ekolayzır: 16 sütun, solda bas sağda tiz; "bas vuruşu"
+    alt modunda davul/bas vurunca bütün sütunlar bir an tepeye çıkar. Seviye göstergesi: her satır soldan sağa
+    dolar (Kesişme alt modu), alt satırlar bas, üst satırlar tiz. Ses yokken hafif bir bekleme dalgası."""
+    ANIMS = [("ekolayzir", "Ekolayzır"), ("ekolayzir_bas", "Ekolayzır + bas vuruşu"), ("seviye", "Seviye göstergesi")]
+    FALL = 9.0               # sütunların düşme hızı (seviye/sn, hız ayarıyla çarpılır)
+    BEAT = 0.22              # bas vuruşu parlamasının süresi (sn)
+
+    def reset(self):
+        self.h = [0.0] * COLS
+        self.rows = [0.0] * 6
+        self.t = 0.0
+        self.beat_seen = -1.0
+        self.flash = 0.0
+
+    def _meter(self):
+        from .audio import METER            # efekt yalnızca seçilince ses dinlemeyi başlatır
+        METER.want()
+        return METER
+
+    def frame(self, t, dt):
+        self.t = t
+        m = self._meter()
+        live = m.active()
+        lv = list(m.levels) if live else None
+        if self.anim() == "seviye":
+            groups = [lv[i * 16 // 6:(i + 1) * 16 // 6] for i in range(6)] if lv else None
+            for r in range(6):                                  # r: 0 üst satır (tiz) .. 5 alt satır (bas)
+                g = groups[5 - r] if groups else None
+                want = max(g) * 12 if g else 1.2 + 1.2 * math.sin(t * 1.4 + r * 0.7)
+                self.rows[r] = want if want > self.rows[r] else max(want, self.rows[r] - self.FALL * 2 * dt)
+            return [0.0] * COLS
+        for i in range(COLS):
+            want = lv[i] * MAXLV if lv else 0.8 + 0.8 * math.sin(t * 1.6 - i * 0.45)
+            self.h[i] = want if want > self.h[i] else max(want, self.h[i] - self.FALL * dt)
+        if self.anim() == "ekolayzir_bas":
+            if live and m.last_beat > self.beat_seen:
+                self.beat_seen = m.last_beat
+                self.flash = 1.0
+            self.flash = max(0.0, self.flash - dt / self.BEAT)
+            if self.flash > 0:
+                return [max(v, MAXLV * self.flash ** 0.7) for v in self.h]
+        return list(self.h)
+
+    def bands(self):
+        if self.anim() != "seviye":
+            return None
+        out = []
+        for v in self.rows:
+            v = max(0.0, min(12.0, v))
+            out += [int(round(min(6.0, v))), int(round(max(0.0, v - 6.0)))]
+        return out
+
+
 # anahtar, ad, açıklama, sınıf, grup
 EFFECTS = [
     ("dalga", "Dalga", "Bastığın tuştan iki yana yayılan halka.", Dalga, "tepki"),
@@ -459,6 +517,7 @@ EFFECTS = [
      Bloklar, "kendi"),
     ("cylon", "Tarayıcı", "Sağa sola gidip gelen ışık ve arkasında sönen iz.", Cylon, "kendi"),
     ("kum_saati", "Kum saati", "Işık sol yarıdan ortadan akıp sağda yığılır, dolunca tersine döner.", KumSaati, "kendi"),
+    ("muzik", "Müzik", "Bilgisayarın çaldığı sese göre: ekolayzır, bas vuruşu ya da seviye göstergesi.", Muzik, "ses"),
     ("matrix", "Matrix yağmuru", "Sütunlar bir anda yanar, ışık yukarıdan aşağı akarak söner; yeşil kod yağmuru gibi.",
      Matrix, "kendi"),
 ]

@@ -29,6 +29,7 @@ DEFAULTS = {
     "schema": SCHEMA, "effect": "gokkusagi", "enabled": True,
     "idle_on": False, "idle_min": 5, "idle_effect": "ates", "sim_on": False,
     "auto_update": True,
+    "audio_device": "default",   # Müzik efektinin dinlediği ses çıkışı: "default" (Windows'ta seçili) ya da cihaz adı
     "per": {},
     "colors": dict(DEFAULT_COLORS),
     "akko": {},           # AkkoRGB modlarının ayarları: {"akko_7": {speed, bright, isilti, color, sub}}
@@ -135,6 +136,8 @@ def clean(d, base=None):
         s["idle_min"] = int(max(1, min(60, int(d["idle_min"]))))
     except (KeyError, TypeError, ValueError):
         pass
+    if isinstance(d.get("audio_device"), str) and 0 < len(d["audio_device"]) <= 200:
+        s["audio_device"] = d["audio_device"]
     for k in ("enabled", "idle_on", "sim_on", "auto_update"):
         if isinstance(d.get(k), bool):
             s[k] = d[k]

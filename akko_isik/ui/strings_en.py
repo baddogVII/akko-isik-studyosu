@@ -16,12 +16,13 @@ EFFECTS_EN = {
     "okyanus": ("Ocean", "Overlapping waves, with a big wave every so often."),
     "bloklar": ("Stacking Blocks", "Blocks fall and pile up; a full row is cleared."),
     "cylon": ("Scanner", "A light sweeps back and forth with a fading trail."),
+    "muzik": ("Music", "Follows the sound your computer plays: equalizer, bass hits or a level meter."),
     "kum_saati": ("Hourglass", "Light drains from the left half through the middle and piles up on the right, "
                                "then flips."),
     "matrix": ("Matrix Rain", "Columns light up at once and the light trickles down, like green code rain."),
 }
 
-ANIMS_EN = {"tum": "All keys", "sinus": "Sine wave", "yatay_sag": "Horizontal flow: left to right",
+ANIMS_EN = {"ekolayzir": "Equalizer", "ekolayzir_bas": "Equalizer + bass hit", "seviye": "Level meter", "tum": "All keys", "sinus": "Sine wave", "yatay_sag": "Horizontal flow: left to right",
             "yatay_sol": "Horizontal flow: right to left"}
 
 # AkkoRGB (klavyenin kendi animasyonları): numara -> (ad, açıklama, {alt mod değeri: ad})

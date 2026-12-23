@@ -382,6 +382,23 @@ class MainWindow(UpdateMixin, QMainWindow):
         gl.addWidget(self.autostart)
         gl.addSpacing(14)
 
+        gl.addWidget(_h2("Music"))
+        arow = QHBoxLayout()
+        arow.addWidget(QLabel("Audio device"))
+        self.audio_box = QComboBox()
+        self.audio_box.setMinimumWidth(280)
+        self.audio_box.activated.connect(
+            lambda i: self.c.update({"audio_device": self.audio_box.itemData(i)}))
+        arow.addWidget(self.audio_box)
+        self.btn_audio = QPushButton("Refresh")
+        self.btn_audio.clicked.connect(self._fill_audio)
+        arow.addWidget(self.btn_audio)
+        arow.addStretch(1)
+        gl.addLayout(arow)
+        self.audio_state = _small("", "muted")
+        gl.addWidget(self.audio_state)
+        gl.addSpacing(14)
+
         gl.addWidget(_h2("Updates"))
         self.update_text = _small("", "muted")
         gl.addWidget(self.update_text)
@@ -411,6 +428,8 @@ class MainWindow(UpdateMixin, QMainWindow):
 
     # ================================================================== gezinme
     def go(self, page):
+        if page == "settings" and self._page != "settings":
+            self._fill_audio()
         self._page = page
         self.nav[page].setChecked(True)
         self.center.setCurrentIndex(1 if page == "settings" else 0)
@@ -429,7 +448,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         box.clear()
         if sec == "custom":
             groups = [("Reactive", [e[0] for e in EFFECTS if e[4] == "tepki"]),
-                      ("Ambient", [e[0] for e in EFFECTS if e[4] == "kendi"])]
+                      ("Ambient", [e[0] for e in EFFECTS if e[4] == "kendi"]),
+                      ("Music", [e[0] for e in EFFECTS if e[4] == "ses"])]
         else:
             modes = sorted(AKKO_MODES, key=lambda m: EN.CLOUD_ORDER.index(m[0]))
             groups = [("Ambient", [akko_key(m[0]) for m in modes if m[4] == "kendi"]),
@@ -584,7 +604,35 @@ class MainWindow(UpdateMixin, QMainWindow):
                 return
         self.c.profile_load(name)
 
+    def _fill_audio(self):
+        """Ses çıkışları: Default (Windows'ta seçili olanı izler) ve listedekiler (USB/Bluetooth kulaklık dahil)."""
+        from ..core.audio import METER
+        cur = self.c.settings.get("audio_device", "default")
+        names = METER.devices()
+        box = self.audio_box
+        box.blockSignals(True)
+        box.clear()
+        box.addItem("Default output (follows Windows)", "default")
+        for n in names:
+            box.addItem(n, n)
+        if cur != "default" and cur not in names:
+            box.addItem("%s (not found)" % cur, cur)
+        box.setCurrentIndex(max(0, box.findData(cur)))
+        box.blockSignals(False)
+
+    def _audio_text(self):
+        from ..core.audio import METER
+        st = METER.status
+        return {"listening": "Listening: %s" % METER.device_name,
+                "no-device": "No audio output found.",
+                "unavailable": "Audio capture is not available on this system.",
+                "error": "Could not open the audio device."}.get(st, "Starts when the Music effect is on.")
+
     def _update_load(self):
+        if self._page == "settings":
+            t = self._audio_text()
+            if self.audio_state.text() != t:
+                self.audio_state.setText(t)
         cpu, ram = self._load.sample()
         parts = []
         if cpu is not None:

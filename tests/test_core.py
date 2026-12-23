@@ -828,3 +828,39 @@ def test_custom_effect_levels_match_keyboard(tmp_path):
     q.flush()
     st = UI.inspector_state(c)
     assert (st.speed.value, st.brightness.value) == (2, 3)
+
+
+def test_audio_analyzer_bands_and_beat():
+    from akko_isik.core import audio as A
+    e = A.band_edges(48000, 1024)
+    assert len(e) == 17 and all(b > a for a, b in zip(e, e[1:])) and e[-1] <= 512
+    an = A.Analyzer()
+    quiet = [0.01] * 513
+    for i in range(20):
+        assert not an.feed(quiet, 48000, 1024, i * 0.02)
+    loud = list(quiet)
+    loud[2] = 5.0                                     # ~94 Hz: bas vuruşu
+    assert an.feed(loud, 48000, 1024, 1.0)
+    assert max(an.levels[:3]) > 0.9 and max(an.levels[8:]) < 0.3
+    assert not an.feed(loud, 48000, 1024, 1.05)       # vuruşlar arası en az 0.18 sn
+
+
+def test_music_effect_idle_and_level_meter(tmp_path, monkeypatch):
+    from akko_isik.core import audio as A
+    from akko_isik.core.effects import Muzik
+    monkeypatch.setattr(A.METER, "want", lambda: None)
+    m = Muzik()
+    m.cfg = {"anim": "ekolayzir"}
+    h = m.frame(0.5, 0.03)
+    assert len(h) == 16 and 0 < max(h) <= 1.7         # ses yok: hafif bekleme dalgası
+    monkeypatch.setattr(A.METER, "last_signal", __import__("time").monotonic())
+    monkeypatch.setattr(A.METER, "levels", [1.0] * 8 + [0.0] * 8)
+    h = m.frame(0.6, 0.03)
+    assert h[0] == 6 and h[15] < 1
+    m.cfg = {"anim": "seviye"}
+    m.frame(0.7, 0.03)
+    b = m.bands()
+    assert len(b) == 12 and b[10:] == [6, 6] and b[0] == 0   # alt satır bas (dolu), üst satır tiz (boş)
+    e = Engine(protocol.FakeHid(), S.clean({"effect": "muzik", "per": {"muzik": {"anim": "seviye"}}}), demo=True)
+    *_, params, live, bands = e._compute(e.kb_lane, e.kb_akko, e.settings, "muzik", 0.03, [], 0.0)
+    assert params[0] == 20 and params[3] >> 4 == 2 and len(bands) == 12

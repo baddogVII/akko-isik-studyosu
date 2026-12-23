@@ -10,6 +10,7 @@ import time
 from . import paint as P, settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
 from .akko_sim import AkkoSim
+from .audio import METER
 from .effects import EFFECTS, MAXLV
 from .protocol import COLS, CYCLE, SLED_FACTORY, SLED_MODES, Keyboard, music_params, parse_hex, valid_sled
 from .winsys import get_autostart, idle_seconds, set_autostart
@@ -263,6 +264,8 @@ class Engine(threading.Thread):
             pixels = akko_sim.step(AKKO[key]["num"], it, now, dt, events)
             return [MAXLV] * COLS, akko_preview(s, key), pixels, akko_params(key, it), None, None
         cfg = S.effect_cfg(s, key)
+        if key == "muzik":
+            METER.set_device(s.get("audio_device", "default"))
         cols = lane.step(key, cfg, dt, events)
         stored = s.get("colors", {}).get(key)
         fw = lane.effects[key].firmware()
@@ -278,6 +281,13 @@ class Engine(threading.Thread):
             params = [fw[0], 4 - it["speed"], it["bright"], opt] + list(rgb or (0, 0, 0))
             return [MAXLV] * COLS, hex_or_none(rgb), pixels, params, None, None
         akko_sim.num = None
+        bands = lane.effects[key].bands()
+        if bands is not None:                               # satır efekti: müzik modunun Kesişme alt modu
+            hex_ = lane.override() or stored
+            mode = color_mode(hex_)
+            rgb = mode if isinstance(mode, tuple) else (0, 255, 0) if mode is None else (255, 170, 40)
+            return ([MAXLV] * COLS, hex_, kesisme_pixels(bands, rgb), music_params(mode, option=2),
+                    None, bands)
         rgb = lane.live(stored, cfg["intensity"])
         if rgb is not None:                                 # bütün klavye tek renk (0x0E)
             return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb, None

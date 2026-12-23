@@ -107,3 +107,30 @@ Kullanıcı ikisini de iptal etti; kod kaldırıldı. Öğrenilenler (gerçek kl
   Shift sırası geniş). İki bant birlikte çok geniş açıyor.
 - Tek bant `3 4 4 3 2 0` denendi; sonuç gözlenmeden iptal edildi. Seviye başına kaç tuş açıldığı hâlâ ölçülmedi.
 - Satır ortadan tek parça açıldığı için çentikli şekiller (kalbin üstü) çizilemez.
+
+## Analiz oturumundan, 23 Aralık 2026 (Eclypse arayüzü için: profil, tuş ataması, userpic, matris)
+Etiketler: [K] gerçek klavyede görüldü, [E] firmware kodu/emülatör (klavyede DENENMEDİ), [S] yalnız sharkfin belgesi.
+- **Profil, tuş ataması, Fn, makro, seçenek komutlarının hiçbiri gerçek klavyede denenmedi.** Profiles ekranı önce
+  uygulamanın kendi ışık profilleri olsun; klavye profili ve tuş ataması kapalı/deneysel. Yazan komutların hepsi flash'a
+  yazar: sürgü hareketinde değil, bırakınca.
+- **Profil [E]:** 4 profil (0..3, klavyede Fn+F9..F12); 4..7 kullanılmaz. Oku `85 ..` → b[1]. Seç `05 p ..` (flash'a yazar;
+  sınır denetimi yok, 0..3 dışı reddedilmeli).
+- **Tuş yuvası:** `yuva = sütun×6 + satır` (0..125), 4 bayt. Okuma (flash'a yazmaz): `89 profil sayfa` (0..7, 16 yuva/sayfa),
+  Fn `90 katman sayfa`, makro `8B`. Yazma: tek tuş `13 profil yuva .. ck7` + b[8..11] (profil baytı YOK SAYILIR, etkin
+  profile yazar), Fn `15`. Toplu `09`/`10` yerine `13` yeğlenir. Sayfa sınırlarını uygulama korur (09/10: ≤8, 0C: ≤6, 16: ≤4).
+  Makro 0..49 (50 userpic'i bozar). Yazmadan önce `89` ile yedek; geri alma = yedeği aynı profilde `13` ile geri yazmak (denenmedi).
+  Değerler: `00 00 HID 00` normal, `00 00 E0..E7 00` değiştirici, `03 00 lo hi` medya, `0A 01 00 00` Fn.
+  Makro olay biçimi çözülmedi: makro düzenleyici yok.
+- **Userpic 0x0C [K]:** kalıcı; `0C 00 80 01 sayfa 00 00 ck7` + 56 bayt, sayfa 0..6 (6 gelince yazılır), 128 yuva × RGB
+  (yuva = sütun×6 + satır), 384 baytlık akış 56'şar bölünür, son sayfada 48 bayt + 8 sıfır. Mod 13 ile gösterilir; önce mod 13,
+  seçenek üst yarısı 0 (desen yuvası 0), ayar otursun, sonra yükle. Kurallar: yalnız "Uygula" ile tek yükleme, desen aynıysa
+  gönderme, yüklemeler arası ≥10 sn, sayfalar arası ~100 ms. Animasyon/önizleme/sürgü için asla. 0x8C ne doğrulama ne yedek;
+  desen uygulamada saklanır. Yazma ömrü bilinmiyor.
+- **Matris ISO UK [E] (W=14 ve #=81 [K]):** satır 0..5, sütun 0..14.
+  r0: Esc F1..F12 Del Topuz(14) · r1: ` 1..0 - = Backspace(13) Home · r2: Tab Q..P [ ] Enter(13) PgUp ·
+  r3: Caps A..L ; ' (12 yok) #(13) PgDn · r4: LShift \(1) Z..M , . / RShift(12) Up End ·
+  r5: LCtrl(0) LWin(2) LAlt(3) Space(6) RAlt(8) Fn(9) RCtrl(11) Left Down Right (1,4,5,7,10 yok). Topuzun LED'i bilinmiyor.
+  0x0D canlı çubuk bantları bu sütunlarla aynı değil.
+- **Asla gönderme listesine ekle:** 0x02 (fabrika sıfırlama; yalnız açık istek + onayla), 0x0B, 0x0A, 0x06. 0x07'de mod ≤24.
+  0x05/09/10/13/15/16 yasak değil ama klavyede denenene kadar yazma kapalı; ilk deneme salt okuma (85/89/90).
+- sharkfin GPL-3.0: kod kopyalanmaz, yalnız fikir.

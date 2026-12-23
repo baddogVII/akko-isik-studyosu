@@ -35,6 +35,7 @@ def _scroll(widget):
     sc = QScrollArea()
     sc.setWidgetResizable(True)
     sc.setFrameShape(QFrame.NoFrame)
+    sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)       # klavye sahnesi genişliğe göre küçülür
     sc.setWidget(widget)
     widget.setObjectName("canvas")
     return sc
@@ -75,7 +76,7 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(theme.app_icon())
         self.resize(1320, 860)
-        self.setMinimumSize(1060, 640)
+        self.setMinimumSize(980, 620)
         self._build()
         self.timer = QTimer(self, interval=33)
         self.timer.timeout.connect(self.tick)
@@ -118,6 +119,7 @@ class MainWindow(UpdateMixin, QMainWindow):
         sl.setContentsMargins(18, 18, 18, 14)
         sl.setSpacing(8)
         self.kb = KeyboardView()
+        self.kb.setMinimumSize(380, 150)            # dar pencerede sahne küçülsün, sayfa yana taşmasın
         self.kb.pressed.connect(self.c.key_event)
         sl.addWidget(self.kb)
         self.hint = _small("", "hint")

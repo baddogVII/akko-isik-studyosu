@@ -1,0 +1,135 @@
+{
+ "schema": 4,
+ "effect": "gokkusagi",
+ "enabled": false,
+ "idle_on": false,
+ "idle_min": 5,
+ "idle_effect": "ates",
+ "sim_on": false,
+ "auto_update": true,
+ "audio_device": "default",
+ "per": {},
+ "colors": {
+  "renk_dongusu": "dongu",
+  "nefes": "#18d6e0",
+  "ates": "#ff4a1c",
+  "okyanus": "#2f7bff",
+  "matrix": "#00ff41",
+  "kum_saati": "#ffb03a"
+ },
+ "akko": {},
+ "profiles": {
+  "Default": {
+   "effect": "gokkusagi",
+   "per": {},
+   "colors": {
+    "renk_dongusu": "dongu",
+    "nefes": "#18d6e0",
+    "ates": "#ff4a1c",
+    "okyanus": "#2f7bff",
+    "matrix": "#00ff41",
+    "kum_saati": "#ffb03a"
+   },
+   "akko": {},
+   "idle_on": false,
+   "idle_min": 5,
+   "idle_effect": "ates",
+   "paint": {}
+  },
+  "Gaming": {
+   "effect": "boyama",
+   "per": {},
+   "colors": {
+    "ates": "#ff7a1a"
+   },
+   "akko": {
+    "akko_7": {
+     "speed": 2,
+     "bright": 4,
+     "isilti": false,
+     "color": "#2ee06a",
+     "sub": 1
+    }
+   },
+   "idle_on": false,
+   "idle_min": 5,
+   "idle_effect": "ates",
+   "paint": {
+    "13": "#18d6e0",
+    "19": "#18d6e0",
+    "25": "#18d6e0",
+    "31": "#18d6e0",
+    "37": "#18d6e0",
+    "43": "#18d6e0",
+    "49": "#18d6e0",
+    "55": "#18d6e0",
+    "61": "#18d6e0",
+    "67": "#18d6e0",
+    "73": "#18d6e0",
+    "79": "#18d6e0",
+    "85": "#18d6e0",
+    "2": "#18d6e0",
+    "3": "#ff8100",
+    "9": "#ff0036",
+    "15": "#e100ff",
+    "21": "#2bff00",
+    "27": "#00ffe1",
+    "33": "#ff00e4",
+    "39": "#ff0097",
+    "45": "#0022ff",
+    "51": "#ff00d4",
+    "57": "#da00ff",
+    "63": "#004cff",
+    "69": "#4dff00"
+   }
+  },
+  "Night": {
+   "effect": "akko_2",
+   "per": {},
+   "colors": {
+    "ates": "#ff7a1a"
+   },
+   "akko": {
+    "akko_7": {
+     "speed": 2,
+     "bright": 4,
+     "isilti": false,
+     "color": "#2ee06a",
+     "sub": 1
+    }
+   },
+   "idle_on": false,
+   "idle_min": 5,
+   "idle_effect": "ates",
+   "paint": {
+    "13": "#18d6e0",
+    "19": "#18d6e0",
+    "25": "#18d6e0",
+    "31": "#18d6e0",
+    "37": "#18d6e0",
+    "43": "#18d6e0",
+    "49": "#18d6e0",
+    "55": "#18d6e0",
+    "61": "#18d6e0",
+    "67": "#18d6e0",
+    "73": "#18d6e0",
+    "79": "#18d6e0",
+    "85": "#18d6e0",
+    "2": "#18d6e0",
+    "3": "#ff8100",
+    "9": "#ff0036",
+    "15": "#e100ff",
+    "21": "#2bff00",
+    "27": "#00ffe1",
+    "33": "#ff00e4",
+    "39": "#ff0097",
+    "45": "#0022ff",
+    "51": "#ff00d4",
+    "57": "#da00ff",
+    "63": "#004cff",
+    "69": "#4dff00"
+   }
+  }
+ },
+ "profile": "Default"
+}

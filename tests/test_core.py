@@ -885,9 +885,10 @@ def test_ci_publishes_both_exe_names():
 
 def test_settings_copied_from_legacy_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    (tmp_path / "AkkoIsikStudyosu").mkdir()
-    (tmp_path / "AkkoIsikStudyosu" / "ayarlar.json").write_text('{"effect": "ates"}', encoding="utf-8")
+    legacy = tmp_path / S.APP_NAME.replace("EclypseRGB", "AkkoIsikStudyosu")   # önizlemede ikisi de -Onizleme
+    legacy.mkdir()
+    (legacy / "ayarlar.json").write_text('{"effect": "ates"}', encoding="utf-8")
     d = S.app_dir()
-    assert os.path.basename(d) == "EclypseRGB"
+    assert os.path.basename(d) == S.APP_NAME and S.APP_NAME.startswith("EclypseRGB")
     assert '"ates"' in open(os.path.join(d, "ayarlar.json"), encoding="utf-8").read()
-    assert (tmp_path / "AkkoIsikStudyosu" / "ayarlar.json").exists()      # eski klasör silinmez
+    assert (legacy / "ayarlar.json").exists()      # eski klasör silinmez

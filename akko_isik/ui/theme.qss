@@ -115,3 +115,10 @@ QPushButton#winBtn, QPushButton#winClose { background: transparent; border: none
     color: @text_secondary; font-size: 10pt; padding: 0; }
 QPushButton#winBtn:hover { background: @bg_elevated; color: @text_primary; }
 QPushButton#winClose:hover { background: #C42B1C; color: #FFFFFF; }
+
+/* Profil listesi */
+QListWidget#profiles { background: @bg_elevated; border: 1px solid @border_subtle; border-radius: @radius_small_px;
+    padding: 4px; outline: none; }
+QListWidget#profiles::item { padding: 7px 8px; border-radius: 5px; color: @text_primary; }
+QListWidget#profiles::item:hover { background: @bg_surface; }
+QListWidget#profiles::item:selected { background: @bg_surface; color: @accent_primary; }

@@ -17,6 +17,7 @@ from .bridge import Bridge
 from .frameless import EdgeResizer, TitleBar
 from .keyboard_view import KeyboardView
 from .paint_panel import PaintPanel
+from .profile_panel import ProfilePanel
 from .side_light import SideLightPanel
 from .updates import UpdateMixin
 from .widgets import BrandMark, ColorPicker, RainbowButton, ToggleSwitch, _h2, _small
@@ -121,6 +122,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.insp_pages.addWidget(_scroll(self._build_device_inspector(), transparent=True))
         self.paint_panel = PaintPanel(self.c, self.kb)
         self.insp_pages.addWidget(_scroll(self.paint_panel, transparent=True))
+        self.profile_panel = ProfilePanel(self.c, self.switch_profile)
+        self.insp_pages.addWidget(_scroll(self.profile_panel, transparent=True))
         il.addWidget(self.insp_pages)
         h.addWidget(self.inspector)
 
@@ -235,10 +238,16 @@ class MainWindow(UpdateMixin, QMainWindow):
         v.addLayout(seg)
         v.addSpacing(10)
 
-        v.addWidget(_field("Profile"))
+        prow = QHBoxLayout()
+        prow.addWidget(_field("Profile"))
+        prow.addStretch(1)
+        self.profile_dirty = QLabel("● Unsaved")
+        self.profile_dirty.setObjectName("readout")
+        self.profile_dirty.setStyleSheet("color: %s;" % theme.WARN)
+        prow.addWidget(self.profile_dirty)
+        v.addLayout(prow)
         self.profile_box = QComboBox()
-        self.profile_box.addItem("Default")
-        self.profile_box.setEnabled(False)
+        self.profile_box.activated.connect(lambda i: self.switch_profile(self.profile_box.itemData(i)))
         v.addWidget(self.profile_box)
         v.addSpacing(6)
 
@@ -405,9 +414,9 @@ class MainWindow(UpdateMixin, QMainWindow):
         self._page = page
         self.nav[page].setChecked(True)
         self.center.setCurrentIndex(1 if page == "settings" else 0)
-        self.soon.setVisible(page == "profiles")
-        self.inspector.setVisible(page in ("devices", "effects", "custom"))
-        self.insp_pages.setCurrentIndex({"devices": 1, "custom": 2}.get(page, 0))
+        self.soon.setVisible(False)
+        self.inspector.setVisible(page != "settings")
+        self.insp_pages.setCurrentIndex({"devices": 1, "custom": 2, "profiles": 3}.get(page, 0))
         self.kb.set_paint_mode(page == "custom")
 
     def _show_section(self, sec):
@@ -503,8 +512,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         e = self.c.engine
         s = self.c.settings
         if self._page == "custom":                     # boyanan desen (ekranda; klavyeye Apply ile gider)
-            self.kb.set_frame([0] * 16, None, dimmed=False, sim=False, pixels=self.paint_panel.pixels())
             self.paint_panel.sync()
+            self.kb.set_frame([0] * 16, None, dimmed=False, sim=False, pixels=self.paint_panel.pixels())
         elif self.center.currentIndex() == 0:
             self.kb.set_frame(e.preview, e.color_hex, dimmed=not s["enabled"], sim=False, pixels=e.pixels)
         if e.status != self._last_status:
@@ -523,6 +532,7 @@ class MainWindow(UpdateMixin, QMainWindow):
     def refresh(self):
         s = self.c.settings
         self.bridge.refresh()
+        self._refresh_profiles()
         for w, val in ((self.idle_on, s["idle_on"]), (self.autostart, self.c.autostart()),
                        (self.auto_update, s.get("auto_update", True)), (self.power, s["enabled"])):
             w.blockSignals(True)
@@ -537,6 +547,42 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.idle_effect.blockSignals(False)
         self.idle_min.setEnabled(s["idle_on"])
         self.idle_effect.setEnabled(s["idle_on"])
+
+    def _refresh_profiles(self):
+        s = self.c.settings
+        names = self.c.profile_names()
+        box = self.profile_box
+        if [box.itemData(i) for i in range(box.count())] != names:
+            box.blockSignals(True)
+            box.clear()
+            for n in names:
+                box.addItem(n, n)
+            box.blockSignals(False)
+        box.setCurrentIndex(max(0, box.findData(s["profile"])))
+        self.profile_dirty.setVisible(self.c.profile_dirty())
+        self.profile_panel.sync()
+
+    def switch_profile(self, name):
+        """Profile geç; etkin profilde kaydedilmemiş değişiklik varsa önce sor (Save / Discard / Cancel)."""
+        s = self.c.settings
+        if not name or name == s["profile"]:
+            self._refresh_profiles()
+            return
+        if self.c.profile_dirty():
+            box = QMessageBox(self if self.isVisible() else None)
+            box.setWindowTitle("Unsaved changes")
+            box.setIcon(QMessageBox.Question)
+            box.setText("Save the changes to “%s” before switching to “%s”?" % (s["profile"], name))
+            save = box.addButton("Save", QMessageBox.AcceptRole)
+            discard = box.addButton("Discard", QMessageBox.DestructiveRole)
+            box.addButton("Cancel", QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() is save:
+                self.c.profile_save()
+            elif box.clickedButton() is not discard:
+                self._refresh_profiles()
+                return
+        self.c.profile_load(name)
 
     def _update_load(self):
         cpu, ram = self._load.sample()

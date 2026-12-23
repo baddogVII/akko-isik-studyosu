@@ -773,3 +773,36 @@ def test_never_send_guard():
         assert not kb._send(protocol.cmd(op))
     assert len(fake.commands) == n
     kb.release(final=True)
+
+
+def test_profiles_save_load_delete(tmp_path):
+    e = Engine(protocol.FakeHid(), S.defaults(), demo=True)
+    p = str(tmp_path / "s.json")
+    c = Controller(e, p)
+    assert c.profile_names() == ["Default"] and not c.profile_dirty()
+    c.update({"effect": "ates", "colors": dict(c.settings["colors"], ates="#123456")})
+    assert c.profile_dirty()                                     # kaydedilmemiş değişiklik işareti
+    assert c.profile_new("  Oyun   gecesi ") and c.settings["profile"] == "Oyun gecesi" and not c.profile_dirty()
+    assert not c.profile_new("Oyun gecesi") and not c.profile_new("   ")
+    assert c.profile_load("Default") and c.settings["effect"] == "gokkusagi"
+    assert c.profile_load("Oyun gecesi") and c.settings["colors"]["ates"] == "#123456"
+    c.update({"paint": {"14": "#ff0000"}, "effect": "boyama"})
+    c.profile_save()
+    assert not c.profile_dirty()
+    s2 = S.load(p)                                               # dosyadan geri okununca aynı
+    assert s2["profile"] == "Oyun gecesi" and s2["profiles"]["Oyun gecesi"]["paint"] == {"14": "#ff0000"}
+    c.profile_load("Default")
+    c.profile_load("Oyun gecesi")
+    assert e.paint_request == {"14": "#ff0000"}                  # desenli profil: Apply kurallarıyla gönderilir
+    assert c.profile_rename("Oyun gecesi", "Oyun") and c.settings["profile"] == "Oyun"
+    assert c.profile_delete("Oyun") and c.profile_names() == ["Default"] and c.settings["profile"] == "Default"
+    assert not c.profile_delete("Default")                       # son profil silinmez
+    c.reset_all()
+    assert c.profile_names() == ["Default"]
+
+
+def test_old_settings_become_default_profile(tmp_path):
+    p = tmp_path / "ayarlar.json"
+    p.write_text(json.dumps({"schema": 4, "effect": "ates"}), encoding="utf-8")
+    s = S.load(str(p))
+    assert s["profile"] == "Default" and s["profiles"]["Default"]["effect"] == "ates"

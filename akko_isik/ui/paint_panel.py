@@ -134,6 +134,10 @@ class PaintPanel(QWidget):
         """Her karede: klavyedeki desenle karşılaştır, gönderim durumunu göster."""
         e = self.c.engine
         self.c.sync_paint()
+        if not self._save.isActive():                # profil değişince desen dışarıdan değişmiş olabilir
+            cur = P.clean(self.c.settings.get("paint"))
+            if cur != self.pattern:
+                self.pattern = cur
         st = e.paint_state
         applied = self.c.settings.get("paint_applied")
         shown = self.c.settings.get("effect") == P.PAINT_KEY

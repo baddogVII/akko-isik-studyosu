@@ -1,5 +1,6 @@
 """Motor (efekti hesaplar, klavyeye gönderir) ve Denetleyici (ayarlar, simülasyon, kayıt)."""
 import collections
+import copy
 import colorsys
 import logging
 import math
@@ -607,9 +608,77 @@ class Controller:
 
     def reset_all(self):
         """Bütün ayarları varsayılana döndürür (Windows açılışında başlatma kaydına dokunmaz)."""
-        self.engine.settings = S.defaults()
+        old = self.engine.settings
+        s = S.defaults()
+        s["profiles"], s["profile"] = old["profiles"], old["profile"]      # profiller silinmez
+        self.engine.settings = s
         self.engine.sim = S.sim_from(self.engine.settings)
         self._changed()
+
+    # ---------------------------------------------------------------- profiller (uygulamanın, klavyenin değil)
+    def profile_names(self):
+        return list(self.settings["profiles"])
+
+    def profile_dirty(self):
+        """Etkin profil kaydedildikten sonra ayarlar değişti mi."""
+        s = self.settings
+        return S.snapshot(s) != s["profiles"].get(s["profile"])
+
+    def profile_save(self):
+        s = self.settings
+        profs = dict(s["profiles"])
+        profs[s["profile"]] = S.snapshot(s)
+        self.update({"profiles": profs})
+
+    def profile_new(self, name):
+        """Şimdiki ayarları yeni bir profil olarak kaydeder ve ona geçer. Ad geçersiz/kullanılıyorsa False."""
+        name = S.clean_name(name)
+        s = self.settings
+        if name is None or name in s["profiles"] or len(s["profiles"]) >= S.MAX_PROFILES:
+            return False
+        profs = dict(s["profiles"])
+        profs[name] = S.snapshot(s)
+        self.update({"profiles": profs, "profile": name})
+        return True
+
+    def profile_rename(self, old, new):
+        new = S.clean_name(new)
+        s = self.settings
+        if old not in s["profiles"] or new is None or (new != old and new in s["profiles"]):
+            return False
+        profs = {(new if k == old else k): v for k, v in s["profiles"].items()}
+        self.update({"profiles": profs, "profile": new if s["profile"] == old else s["profile"]})
+        return True
+
+    def profile_delete(self, name):
+        """Profili siler (son profil silinemez). Etkin profil silinirse ilk profile geçilir."""
+        s = self.settings
+        if name not in s["profiles"] or len(s["profiles"]) <= 1:
+            return False
+        profs = {k: v for k, v in s["profiles"].items() if k != name}
+        if s["profile"] == name:
+            self.engine.settings = dict(s, profiles=profs)
+            return self.profile_load(next(iter(profs)))
+        self.update({"profiles": profs})
+        return True
+
+    def profile_load(self, name):
+        """Profile geçer: efekt, renkler, hız, ekran koruyucu ve boyanan desen bir anda yüklenir. Desen
+        gösteriliyorsa ve klavyedekinden farklıysa Apply kurallarıyla bir kez gönderilir."""
+        s = self.settings
+        if name not in s["profiles"]:
+            return False
+        snap = copy.deepcopy(s["profiles"][name])
+        new = dict(s)
+        new.update(snap)
+        new["profile"] = name
+        self.engine.settings = S.clean(new, S.defaults())
+        if self.engine.settings["effect"] == P.PAINT_KEY:
+            self.engine.paint_request = P.clean(self.engine.settings.get("paint"))
+            self.engine.paint_state = "pending"
+        self.engine.sim = S.sim_from(self.engine.settings)
+        self._changed()
+        return True
 
     def autostart(self):
         return get_autostart()

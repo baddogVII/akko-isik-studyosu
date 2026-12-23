@@ -13,18 +13,17 @@ import sys
 import traceback
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
-from . import APP_NAME, APP_TITLE, LEGACY_APP_NAME, MAIN_APP_NAME, PREVIEW, VERSION_LABEL, __version__
+from . import APP_NAME, APP_TITLE, LEGACY_APP_NAME, MAIN_APP_NAME, PREVIEW, __version__
 from .core import layout, settings as S
-from .core.akko_modes import AKKO, MODES as AKKO_MODES, key_of as akko_key
-from .core.effects import EFFECTS
 from .core.engine import Controller, Engine
 from .core.winsys import IS_WIN, start_key_hook, start_power_watch
-from .ui import strings_en as EN, theme
+from .ui import theme
 from .ui.main_window import MainWindow
+from .ui.tray import TrayController
 
 log = logging.getLogger("akko")
 
@@ -44,53 +43,6 @@ def _signal_running(msg, name=None):
         sock.disconnectFromServer()
         return True
     return False
-
-
-def _build_tray(app, win, ctrl):
-    tray = QSystemTrayIcon(theme.app_icon(), app)
-    tray.setToolTip("%s %s" % (APP_TITLE, VERSION_LABEL))
-    menu = QMenu()
-    act_open = QAction("Open window", menu)
-    act_open.triggered.connect(win.show_and_raise)
-    act_power = QAction("", menu)
-    act_power.triggered.connect(lambda: ctrl.update({"enabled": not ctrl.settings["enabled"]}))
-    sub = QMenu("Effect", menu)
-    group = QActionGroup(sub)
-    group.setExclusive(True)
-    effect_actions = {}
-    for title, entries in (("CustomRGB", [(k, EN.effect_name(k)) for k, _, _, _, _ in EFFECTS]),
-                           ("Keyboard", [(akko_key(m[0]), EN.effect_name(akko_key(m[0]))) for m in AKKO_MODES
-                                         if not AKKO[akko_key(m[0])]["off"]])):
-        part = QMenu(title, sub)
-        for key, name in entries:
-            a = QAction(name, part, checkable=True)
-            a.triggered.connect(lambda _=False, k=key: ctrl.update({"effect": k}))
-            group.addAction(a)
-            part.addAction(a)
-            effect_actions[key] = a
-        sub.addMenu(part)
-    act_quit = QAction("Quit", menu)
-    act_quit.triggered.connect(win.quit_requested.emit)
-    menu.addAction(act_open)
-    menu.addAction(act_power)
-    menu.addMenu(sub)
-    menu.addSeparator()
-    menu.addAction(act_quit)
-    tray.setContextMenu(menu)
-
-    def refresh():
-        act_power.setText("Stop lights" if ctrl.settings["enabled"] else "Start lights")
-        a = effect_actions.get(ctrl.settings["effect"])
-        if a:
-            a.setChecked(True)
-
-    ctrl.listeners.append(lambda: QTimer.singleShot(0, refresh))
-    refresh()
-    tray.activated.connect(lambda reason: win.show_and_raise()
-                           if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick) else None)
-    tray._menu = menu          # çöp toplayıcıdan koru
-    tray.show()
-    return tray
 
 
 def _screenshots(app, win, ctrl, out):
@@ -144,7 +96,12 @@ def _screenshots(app, win, ctrl, out):
               (10, lambda: win.paint_panel.apply()), (800, lambda: shot("06j_custom_uygulandi.png")),
               (10, lambda: win.go("settings")), (500, lambda: shot("06_ayarlar_sekmesi.png")),
               (10, lambda: win.go("devices")), (500, lambda: shot("06f_cihazlar.png")),
-              (10, lambda: win.go("profiles")), (300, lambda: shot("06g_profiller.png")),
+              (10, lambda: ctrl.profile_new("Gaming")), (10, lambda: ctrl.update({"effect": "ates"})),
+              (10, lambda: ctrl.profile_new("Night")), (10, lambda: ctrl.update({"effect": "akko_2"})),
+              (10, lambda: win.go("profiles")), (500, lambda: shot("06g_profiller.png")),
+              (10, lambda: win.go("effects")), (300, lambda: part(win.inspector, "06k_profil_kaydedilmedi.png")),
+              (10, lambda: ctrl.profile_save()),
+              (10, lambda: ctrl.profile_load("Default")),
               (10, lambda: win.go("effects")),
               (10, lambda: ctrl.reset_all()), (800, lambda: shot("07_tumu_varsayilan.png")),
               (10, lambda: ctrl.update({"enabled": False})),
@@ -282,7 +239,7 @@ def main(argv=None):
             if _signal_running(b"duraklat", name):
                 log.info("asıl uygulama duraklatıldı (%s)", name)
     if background:
-        win.tray = _build_tray(app, win, ctrl)
+        win.tray = TrayController(app, win, ctrl)
     engine.start()
     if not (a.gizli and background):
         win.show()

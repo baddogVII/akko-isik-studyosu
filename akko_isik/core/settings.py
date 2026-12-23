@@ -35,8 +35,44 @@ DEFAULTS = {
 }
 
 
-def defaults():
-    return copy.deepcopy(DEFAULTS)
+# Profiller (uygulamanın kendi ışık profilleri; klavyenin belleğine yazılmaz): bir profilin sakladığı ayarlar
+PROFILE_KEYS = ("effect", "per", "colors", "akko", "idle_on", "idle_min", "idle_effect", "paint")
+DEFAULT_PROFILE = "Default"
+MAX_PROFILES = 20
+MAX_NAME = 32
+
+
+def snapshot(s):
+    """Ayarlardan profilin sakladığı kısım (kopya)."""
+    return {k: copy.deepcopy(s.get(k, {} if k == "paint" else None)) for k in PROFILE_KEYS}
+
+
+def clean_name(name):
+    """Profil adı: baştaki/sondaki boşluklar atılır, en fazla MAX_NAME karakter; geçersizse None."""
+    if not isinstance(name, str):
+        return None
+    name = " ".join(name.split())[:MAX_NAME]
+    return name or None
+
+
+def _clean_profiles(d):
+    out = {}
+    for name, snap in d.items():
+        name = clean_name(name)
+        if name is None or name in out or not isinstance(snap, dict) or len(out) >= MAX_PROFILES:
+            continue
+        base = defaults(profiles=False)
+        base["paint"] = {}
+        out[name] = snapshot(clean(snap, base))
+    return out
+
+
+def defaults(profiles=True):
+    s = copy.deepcopy(DEFAULTS)
+    if profiles:
+        s["profiles"] = {DEFAULT_PROFILE: snapshot(s)}
+        s["profile"] = DEFAULT_PROFILE
+    return s
 
 
 def _clean_color(v):
@@ -85,6 +121,14 @@ def clean(d, base=None):
     for k in ("paint", "paint_applied"):          # Custom: boyanan desen ve klavyeye en son yüklenen desen
         if k in d:
             s[k] = paint.clean(d[k])
+    if isinstance(d.get("profiles"), dict):
+        profs = _clean_profiles(d["profiles"])
+        if profs:
+            s["profiles"] = profs
+    if s.get("profiles") and s.get("profile") not in s["profiles"]:
+        s["profile"] = next(iter(s["profiles"]))
+    if clean_name(d.get("profile")) in (s.get("profiles") or {}):
+        s["profile"] = clean_name(d["profile"])
     if d.get("idle_effect") in AMBIENT_KEYS:
         s["idle_effect"] = d["idle_effect"]
     try:
@@ -147,6 +191,9 @@ def load(path):
         s["colors"].setdefault("matrix", DEFAULT_COLORS["matrix"])     # 0.0.5a: yeni efekt, varsayılan rengiyle
     if old < 4:
         s["colors"].setdefault("kum_saati", DEFAULT_COLORS["kum_saati"])   # yeni efekt, varsayılan rengiyle
+    if not (isinstance(raw, dict) and isinstance(raw.get("profiles"), dict) and raw["profiles"]):
+        s["profiles"] = {DEFAULT_PROFILE: snapshot(s)}            # profillerden önceki dosya: ayarlar "Default" olur
+        s["profile"] = DEFAULT_PROFILE
     s["schema"] = SCHEMA
     return s
 

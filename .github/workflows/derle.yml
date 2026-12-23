@@ -46,7 +46,7 @@ jobs:
         run: python tools/make_icon.py eclypse.ico
 
       - name: Exe derle
-        run: python -m PyInstaller --noconfirm --onefile --windowed --name EclypseRGB --icon eclypse.ico --add-data "akko_isik/ui/theme.qss:akko_isik/ui" --hidden-import hid main.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name EclypseRGB --icon eclypse.ico --add-data "akko_isik/ui/theme.qss:akko_isik/ui" --add-data "akko_isik/core/layout_iso_uk.json:akko_isik/core" --hidden-import hid main.py
 
       - name: Exe duman testi
         shell: pwsh

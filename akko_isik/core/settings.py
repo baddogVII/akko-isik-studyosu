@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 
+from . import paint
 from .. import APP_NAME, LEGACY_APP_NAME, MAIN_APP_NAME
 from .akko_modes import AKKO_KEYS, clean_item as _clean_akko
 from .effects import AMBIENT_KEYS, EFFECT_ANIMS, EFFECT_KEYS
@@ -79,8 +80,11 @@ def clean(d, base=None):
         s["per"] = _clean_per(d["per"])
     if isinstance(d.get("akko"), dict):
         s["akko"] = {k: _clean_akko(v) for k, v in d["akko"].items() if k in AKKO_KEYS}
-    if d.get("effect") in ALL_KEYS:
+    if d.get("effect") in ALL_KEYS or d.get("effect") == paint.PAINT_KEY:
         s["effect"] = d["effect"]
+    for k in ("paint", "paint_applied"):          # Custom: boyanan desen ve klavyeye en son yüklenen desen
+        if k in d:
+            s[k] = paint.clean(d[k])
     if d.get("idle_effect") in AMBIENT_KEYS:
         s["idle_effect"] = d["idle_effect"]
     try:

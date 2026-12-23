@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from ..core.akko_modes import AKKO
 from ..core.effects import EFFECT_ANIMS, EFFECT_COLORS
+from ..core.paint import PAINT_KEY
 from ..core.settings import CYCLE
 from . import strings_en as EN
 
@@ -155,6 +156,10 @@ def _pct(v):
 def inspector_state(controller):
     v = controller.view()
     key = v["effect"]
+    if key == PAINT_KEY:                           # Custom deseni gösteriliyor: ayarı Custom sayfasında
+        off = Slider(0, 0, 4, "", visible=False)
+        return InspectorState(effect=key, name=EN.effect_name(key), desc="", section="akko",
+                              speed=off, brightness=off, color_kinds=(), color=None, color_note="")
     if key in AKKO:
         m, it = AKKO[key], controller.akko_item(key)
         kinds = ("palette", "single") if m["color"] else ()

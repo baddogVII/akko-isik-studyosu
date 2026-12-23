@@ -711,3 +711,62 @@ def test_every_effect_has_english_name():
         assert EN.effect_name(k) != k and EN.effect_desc(k)
         if k in AKKO:
             assert len(EN.akko_subs(k)) == len(AKKO[k]["subs"])
+
+
+def test_layout_json_matrix_slots():
+    from akko_isik.core import layout as L
+    k = {x["label"]: x for x in L.KEYS}
+    assert k["W"]["slot"] == 14 and k["#"]["slot"] == 81 and k["→"]["slot"] == 89    # analiz: W ve # klavyede
+    assert len({x["slot"] for x in L.KEYS}) == len(L.KEYS) and max(x["slot"] for x in L.KEYS) < L.SLOTS
+    assert k["↵"]["shape"] == "iso_enter" and k["↵"]["matrix"] == (2, 13)
+
+
+def test_paint_pages_format():
+    from akko_isik.core import paint as P
+    pat = P.clean({"14": "#ff0000", "89": "#0000ff", "999": "#ffffff", "15": "#000000", "x": "#fff"})
+    assert pat == {"14": "#ff0000", "89": "#0000ff"}                # geçersiz yuva ve siyah atılır
+    pages = P.pages(pat)
+    assert len(pages) == 7 and all(len(b) == 64 for b in pages)
+    for n, b in enumerate(pages):
+        assert b[:7] == [0x0C, 0x00, 0x80, 0x01, n, 0x00, 0x00] and b[7] == (0xFF - sum(b[:7])) & 0xFF
+    data = sum((b[8:] for b in pages), [])
+    assert data[14 * 3:14 * 3 + 3] == [255, 0, 0] and data[89 * 3:89 * 3 + 3] == [0, 0, 255]
+    assert sum(data) == 255 * 2 and pages[6][8 + 48:] == [0] * 8
+
+
+def test_paint_apply_uploads_once_after_mode13(tmp_path, monkeypatch):
+    from akko_isik.core import paint as P
+    monkeypatch.setattr(protocol.Keyboard, "MIN_WRITE_GAP", 0.0)
+    monkeypatch.setattr(P, "SETTLE", 0.05)
+    monkeypatch.setattr(P, "PAGE_GAP", 0.0)
+    fake = protocol.FakeHid()
+    e = Engine(fake, S.defaults(), idle_fn=lambda: 0)
+    c = Controller(e, str(tmp_path / "s.json"))
+    c.update({"paint": {"14": "#ff8800"}})
+    e.start()
+    try:
+        c.apply_paint()
+        t0 = time.monotonic()
+        while e.paint_state != "applied" and time.monotonic() - t0 < 5:
+            time.sleep(0.05)
+        assert e.paint_state == "applied" and len(fake.userpic) == 7
+        assert fake.ledparam[:4] == [13, 2, 4, 0]                     # klavye deseni mod 13 ile gösterir
+        c.apply_paint()                                              # aynı desen: yeniden yüklenmez
+        time.sleep(0.4)
+        assert len(fake.userpic) == 7 and e.paint_state == "applied"
+        c.sync_paint()
+        assert c.settings["paint_applied"] == {"14": "#ff8800"}
+    finally:
+        e.stop()
+    assert fake.ledparam[:4] == [13, 2, 4, 0]                         # çıkışta eski ayara dönülmez: desen kalır
+
+
+def test_never_send_guard():
+    fake = protocol.FakeHid()
+    kb = protocol.Keyboard(fake)
+    assert kb.connect()
+    n = len(fake.commands)
+    for op in (0x02, 0x05, 0x13, 0x7F, 0x0A):
+        assert not kb._send(protocol.cmd(op))
+    assert len(fake.commands) == n
+    kb.release(final=True)

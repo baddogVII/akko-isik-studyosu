@@ -16,6 +16,7 @@ from . import state as UI, strings_en as EN, theme, tokens
 from .bridge import Bridge
 from .frameless import EdgeResizer, TitleBar
 from .keyboard_view import KeyboardView
+from .paint_panel import PaintPanel
 from .side_light import SideLightPanel
 from .updates import UpdateMixin
 from .widgets import BrandMark, ColorPicker, RainbowButton, ToggleSwitch, _h2, _small
@@ -41,7 +42,8 @@ def _scroll(widget, transparent=False):
     sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     if transparent:
         sc.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
-        widget.setStyleSheet("background: transparent;")
+        widget.setObjectName("inspBody")         # yalnız gövde saydam; düğmeler kendi rengini korusun
+        widget.setStyleSheet("QWidget#inspBody { background: transparent; }")
     else:
         widget.setObjectName("canvas")
     sc.setWidget(widget)
@@ -117,6 +119,8 @@ class MainWindow(UpdateMixin, QMainWindow):
         self.insp_pages.setStyleSheet("QStackedWidget { background: transparent; }")
         self.insp_pages.addWidget(_scroll(self._build_effect_inspector(), transparent=True))
         self.insp_pages.addWidget(_scroll(self._build_device_inspector(), transparent=True))
+        self.paint_panel = PaintPanel(self.c, self.kb)
+        self.insp_pages.addWidget(_scroll(self.paint_panel, transparent=True))
         il.addWidget(self.insp_pages)
         h.addWidget(self.inspector)
 
@@ -401,9 +405,10 @@ class MainWindow(UpdateMixin, QMainWindow):
         self._page = page
         self.nav[page].setChecked(True)
         self.center.setCurrentIndex(1 if page == "settings" else 0)
-        self.soon.setVisible(page in ("profiles", "custom"))
-        self.inspector.setVisible(page in ("devices", "effects"))
-        self.insp_pages.setCurrentIndex(1 if page == "devices" else 0)
+        self.soon.setVisible(page == "profiles")
+        self.inspector.setVisible(page in ("devices", "effects", "custom"))
+        self.insp_pages.setCurrentIndex({"devices": 1, "custom": 2}.get(page, 0))
+        self.kb.set_paint_mode(page == "custom")
 
     def _show_section(self, sec):
         """Alt sekme: Effect listesinde yalnızca o bölümün efektleri görünür; klavye, listeden seçilince değişir."""
@@ -497,7 +502,10 @@ class MainWindow(UpdateMixin, QMainWindow):
     def tick(self):
         e = self.c.engine
         s = self.c.settings
-        if self.center.currentIndex() == 0:
+        if self._page == "custom":                     # boyanan desen (ekranda; klavyeye Apply ile gider)
+            self.kb.set_frame([0] * 16, None, dimmed=False, sim=False, pixels=self.paint_panel.pixels())
+            self.paint_panel.sync()
+        elif self.center.currentIndex() == 0:
             self.kb.set_frame(e.preview, e.color_hex, dimmed=not s["enabled"], sim=False, pixels=e.pixels)
         if e.status != self._last_status:
             self._last_status = e.status

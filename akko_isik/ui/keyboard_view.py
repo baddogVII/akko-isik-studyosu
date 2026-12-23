@@ -25,6 +25,7 @@ def _mix(c, other, k):
 
 class KeyboardView(QWidget):
     pressed = Signal(int, bool)          # sütun, basıldı mı
+    picked = Signal(list, bool)          # boyama kipinde seçilen tuşlar (düzen sırası), eklensin mi (Ctrl/Shift)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -34,6 +35,12 @@ class KeyboardView(QWidget):
         self.sim = False
         self.pixels = None          # tuş başına renk (AkkoRGB temsili canlandırması); varsa sütunlar yerine bu çizilir
         self._down = None
+        self.paint_mode = False         # Custom: üzerine gelince belirginleşir, tıkla/sürükle seç
+        self.hover = None               # fare altındaki tuş (düzen sırası)
+        self.selected = set()
+        self._press = None              # sürüklemenin başladığı nokta
+        self._band = None               # sürükleyerek seçme dikdörtgeni
+        self.setMouseTracking(True)
         sp = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         sp.setHeightForWidth(True)
         self.setSizePolicy(sp)
@@ -120,6 +127,24 @@ class KeyboardView(QWidget):
             return path
         path.addRoundedRect(QRectF(x + inset, y + inset, key["w"] * u - 2 * inset, u - 2 * inset), radius, radius)
         return path
+
+    def set_paint_mode(self, on):
+        on = bool(on)
+        if on != self.paint_mode:
+            self.paint_mode = on
+            self.hover, self._press, self._band = None, None, None
+            self.setCursor(Qt.CrossCursor if on else Qt.PointingHandCursor)
+            self.update()
+
+    def set_selected(self, keys):
+        keys = set(keys)
+        if keys != self.selected:
+            self.selected = keys
+            self.update()
+
+    def _keys_in(self, rect):
+        u, ox, oy = self._geom()
+        return [k["i"] for k in L.KEYS if self._key_path(k, u, ox, oy, u * .06, 1).boundingRect().intersects(rect)]
 
     def _key_at(self, pos):
         u, ox, oy = self._geom()
@@ -215,6 +240,9 @@ class KeyboardView(QWidget):
             p.setBrush(shine)
             p.drawPath(self._key_path(key, u, ox, oy, u * .1, u * .09))
 
+        if self.paint_mode:
+            self._paint_overlay(p, u, ox, oy)
+
         # Topuz
         kn = L.KNOB
         kr = QRectF(ox + kn["x"] * u, oy + kn["y"] * u - u * .05, kn["d"] * u, kn["d"] * u)
@@ -226,14 +254,74 @@ class KeyboardView(QWidget):
         p.drawEllipse(kr)
         p.end()
 
+    def _paint_overlay(self, p, u, ox, oy):
+        """Boyama kipi: seçili tuşlar kehribar çerçeveli, fare altındaki tuş açık çerçeveli, sürükleme dikdörtgeni."""
+        amber = QColor(tokens.ACCENT_PRIMARY)
+        band = set(self._keys_in(self._band)) if self._band is not None else set()
+        p.setBrush(Qt.NoBrush)
+        for key in L.KEYS:
+            i = key["i"]
+            if i in self.selected or i in band:
+                p.setPen(QPen(amber, max(1.5, u * .05)))
+                p.drawPath(self._key_path(key, u, ox, oy, u * .03, u * .13))
+            elif i == self.hover:
+                p.setPen(QPen(QColor(255, 255, 255, 170), max(1.2, u * .035)))
+                p.drawPath(self._key_path(key, u, ox, oy, u * .03, u * .13))
+        if self._band is not None:
+            fill = QColor(amber)
+            fill.setAlpha(28)
+            edge = QColor(amber)
+            edge.setAlpha(160)
+            p.setBrush(fill)
+            p.setPen(QPen(edge, 1, Qt.DashLine))
+            p.drawRect(self._band)
+
     # -- fare
     def mousePressEvent(self, ev):
+        if self.paint_mode:
+            if ev.button() == Qt.LeftButton:
+                self._press = ev.position()
+            return
         key = self._key_at(ev.position())
         if key is not None:
             self._down = key["col"]
             self.pressed.emit(self._down, True)
 
+    def mouseMoveEvent(self, ev):
+        if not self.paint_mode:
+            return
+        pos = ev.position()
+        if self._press is not None and (ev.buttons() & Qt.LeftButton):
+            if self._band is not None or (pos - self._press).manhattanLength() > 5:
+                self._band = QRectF(self._press, pos).normalized()
+                self.update()
+            return
+        key = self._key_at(pos)
+        h = None if key is None else key["i"]
+        if h != self.hover:
+            self.hover = h
+            self.update()
+
+    def leaveEvent(self, ev):
+        if self.hover is not None:
+            self.hover = None
+            self.update()
+
     def mouseReleaseEvent(self, ev):
+        if self.paint_mode:
+            if self._press is None or ev.button() != Qt.LeftButton:
+                return
+            add = bool(ev.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier))
+            if self._band is not None:
+                keys = self._keys_in(self._band)
+            else:
+                key = self._key_at(self._press)
+                keys = [] if key is None else [key["i"]]
+            self._press, self._band = None, None
+            self.update()
+            if keys or not add:
+                self.picked.emit(keys, add)
+            return
         if self._down is not None:
             self.pressed.emit(self._down, False)
             self._down = None

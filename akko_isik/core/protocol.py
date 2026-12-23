@@ -20,6 +20,11 @@ OPT_DIK, OPT_AYRI, OPT_KESISME = 0, 1, 2
 FLAG_PALETTE, FLAG_CYCLE, FLAG_REDGREEN, FLAG_COLOR = 0, 1, 2, 4
 CYCLE = "cycle"            # set_color(CYCLE): klavyenin kendi dönen renk döngüsü (bayrak 1)
 FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
+# Klavyeye giden her paketin ilk baytı bu listedeyse gönderilmez (notlar/klavye_bulgulari.md, 23 Aralık 2026).
+# 0x02 fabrika sıfırlama; 0x7F/0xAC/0x2C/0x30/0x12/0x0F tehlikeli ya da bilinmeyen; 0x0A/0x06/0x0B biçimi çözülmedi;
+# 0x05/0x09/0x10/0x13/0x15/0x16 (profil, tuş ataması, makro) klavyede denenene kadar kapalı.
+NEVER_SEND = frozenset({0x02, 0x05, 0x06, 0x09, 0x0A, 0x0B, 0x0F, 0x10, 0x12, 0x13, 0x15, 0x16,
+                        0x2C, 0x30, 0x7F, 0xAC})
 MODE_MIN, MODE_MAX = 1, 24     # firmware yalnızca 1..24'ü çizer; 0x07 numarayı denetlemeden kalıcı belleğe yazar
 
 
@@ -119,6 +124,7 @@ class Keyboard:
         self.closed = False
         self._hb = 0.0
         self.lock = threading.Lock()
+        self.keep_on_exit = False              # boyanan desen gösteriliyorsa çıkışta eski ayara dönülmez
 
     def _open(self):
         for d in self.hid.enumerate(VID, PID):
@@ -138,6 +144,8 @@ class Keyboard:
         self.sent = None
 
     def _send(self, buf):
+        if buf[0] in NEVER_SEND:                       # kilit: yasak komut asla klavyeye gitmez
+            return False
         left = self.MIN_SEND_GAP - (time.monotonic() - self._last_send)
         if left > 0:                                   # aynı karede ikinci paket: kısa bekle
             time.sleep(left)
@@ -287,6 +295,23 @@ class Keyboard:
                 self._last_write = time.monotonic()
             return ok
 
+    def upload_userpic(self, packets, page_gap=0.1):
+        """Tuş tuş renk deseni (0x0C, 7 sayfa). KALICI belleğe yazar; yalnızca kullanıcı "Apply" deyince,
+        paint.py'deki kurallarla çağrılır. Sayfa sayısı ve biçimi burada da denetlenir."""
+        if len(packets) != 7 or any(len(b) != 64 or b[0] != 0x0C or b[4] != n for n, b in enumerate(packets)):
+            return False
+        with self.lock:
+            if self.closed or self.dev is None:
+                return False
+            for n, b in enumerate(packets):
+                if n:
+                    time.sleep(page_gap)
+                if not self._send(b):
+                    return False              # bir sayfa gitmediyse sonrakiler (ve yazma sayfası 6) gönderilmez
+            self.writes += 1
+            self._last_write = time.monotonic()
+            return True
+
     def release(self, final=False):
         with self.lock:
             if self.closed:
@@ -298,7 +323,7 @@ class Keyboard:
                     self.dev = None
             if self.dev is not None:
                 self._send(viz_frame([0] * COLS))
-                if self.saved is not None and self.dev is not None:
+                if self.saved is not None and self.dev is not None and not self.keep_on_exit:
                     current = self.sent if self.sent is not None else self._read_ledparam(tries=2, wait=0.05)
                     if current != self.saved:            # eski ayar zaten klavyedeyse belleğe yeniden yazma
                         left = self.MIN_WRITE_GAP - (time.monotonic() - self._last_write)
@@ -319,6 +344,7 @@ class FakeHid:
         self.sledparam = list(SLED_FACTORY)
         self.query = 0x87
         self.frames, self.commands, self.live, self.bands = [], [], [], []
+        self.userpic = []                      # 0x0C sayfaları (tam 64 bayt)
         self.plugged = True
         fake = self
 
@@ -342,6 +368,8 @@ class FakeHid:
                     fake.bands.append(b[8:20])
                 elif b[0] == 0x0E:
                     fake.live.append(tuple(b[1:4]))
+                elif b[0] == 0x0C:
+                    fake.userpic.append(b)
                 return len(data)
 
             def get_feature_report(self, rid, n):

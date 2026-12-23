@@ -6,7 +6,7 @@ import math
 import threading
 import time
 
-from . import settings as S
+from . import paint as P, settings as S
 from .akko_modes import AKKO, item as akko_item, params as akko_params
 from .akko_sim import AkkoSim
 from .effects import EFFECTS, MAXLV
@@ -234,6 +234,11 @@ class Engine(threading.Thread):
         self.sled = None               # klavyedeki yan ışık ayarı (bağlanınca okunur); kalıcı, uygulama geri almaz
         self.sled_want = None          # kullanıcının seçtiği, henüz yazılmamış yan ışık ayarı
         self._sled_read = True
+        self.paint_request = None      # Custom: "Apply" ile istenen desen (motor uygun anda tek yükleme yapar)
+        self.paint_done = settings.get("paint_applied")    # klavyeye en son yüklenen desen (None: hiç yüklenmedi)
+        self.paint_state = ""          # "", pending, waiting, sending, applied, failed, demo
+        self.paint_wait = 0.0
+        self._paint_last = -1e9
         self._halt = threading.Event()
         self.stopped = threading.Event()
 
@@ -249,6 +254,9 @@ class Engine(threading.Thread):
 
     def _compute(self, lane, akko_sim, s, key, dt, events, now):
         """Bir efekt için: (sütunlar, önizleme rengi, tuş renkleri, klavye ayarı, canlı renk, bantlar)."""
+        if key == P.PAINT_KEY:                              # Custom: klavye yüklenen deseni gösterir (mod 13)
+            akko_sim.num = None
+            return [MAXLV] * COLS, None, P.key_pixels(self.paint_done if self.paint_done is not None else s.get("paint_applied")), P.PAINT_PARAMS, None, None
         if key in AKKO:                                     # AkkoRGB: klavye kendisi çizer
             it = akko_item(s, key)
             pixels = akko_sim.step(AKKO[key]["num"], it, now, dt, events)
@@ -274,6 +282,29 @@ class Engine(threading.Thread):
             return [MAXLV] * COLS, _hex(rgb), None, LIVE_PARAMS, rgb, None
         hex_ = lane.override() or stored
         return cols, hex_, None, music_params(color_mode(hex_)), None, None
+
+    def _paint_step(self, now):
+        """Custom "Apply": mod 13'e geçildikten ve ayar oturduktan sonra tek yükleme; yüklemeler arası >= 10 sn."""
+        req = self.paint_request
+        if req is None:
+            return
+        if req == self.paint_done:                   # aynı desen zaten klavyede: gönderme
+            self.paint_request, self.paint_state = None, "applied"
+            return
+        wait = P.UPLOAD_GAP - (now - self._paint_last)
+        if wait > 0:
+            self.paint_state, self.paint_wait = "waiting", wait
+            return
+        self.paint_state = "sending"
+        if self.kb.sent != P.PAINT_PARAMS or now - self.kb._last_write < P.SETTLE:
+            return                                   # önce mod 13 yazılsın ve otursun
+        ok = self.kb.upload_userpic(P.pages(req), P.PAGE_GAP)
+        self._paint_last = time.monotonic()
+        self.paint_request = None
+        if ok:
+            self.paint_done, self.paint_state = req, "applied"
+        else:
+            self.paint_state = "failed"
 
     def _sled_restore_now(self):
         if self.sled_restore is not None and self.kb is not None:
@@ -418,6 +449,7 @@ class Engine(threading.Thread):
                     cols, kb_hex, pixels, want, live, bands = self._compute(self.kb_lane, self.kb_akko, s, key, dt,
                                                                             events, now)
                 if self.kb is not None:
+                    self.kb.keep_on_exit = key == P.PAINT_KEY and not idle
                     self.kb.set_params(want)
 
                 if s.get("sim_on") and self.experiment is None:
@@ -433,6 +465,8 @@ class Engine(threading.Thread):
 
                 if self.demo:
                     self.status = "demo"
+                    if self.paint_request is not None:       # klavye yok: yalnızca ekranda
+                        self.paint_done, self.paint_request, self.paint_state = self.paint_request, None, "demo"
                 elif self.paused or self.sleeping or not s["enabled"]:
                     if connected:
                         self._sled_restore_now()
@@ -464,6 +498,7 @@ class Engine(threading.Thread):
                         if ok:
                             self.status = "bagli"
                             self._side_step(time.monotonic())
+                            self._paint_step(time.monotonic())
                         else:
                             connected = False
                             self.status = "araniyor"
@@ -600,6 +635,19 @@ class Controller:
         v = self.view()
         key = key or v["effect"]
         self.change({"akko": {k: dict(c) for k, c in (v.get("akko") or {}).items() if k != key}})
+
+    def apply_paint(self):
+        """Custom "Apply": klavye boyanan deseni göstersin (mod 13) ve desen bir kez yüklensin."""
+        pattern = P.clean(self.settings.get("paint"))
+        self.engine.paint_request = pattern
+        self.engine.paint_state = "pending"
+        self.update({"effect": P.PAINT_KEY})
+
+    def sync_paint(self):
+        """Motor bir deseni yükledikten sonra kaydet (yeniden açılınca 'klavyede' durumu doğru görünsün)."""
+        done = self.engine.paint_done
+        if done is not None and done != self.settings.get("paint_applied"):
+            self.update({"paint_applied": done})
 
     def set_sled(self, p):
         """Yan ışık ayarı (kalıcı). Motor bir sonraki uygun anda tek kez yazar."""

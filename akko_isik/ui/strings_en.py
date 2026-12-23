@@ -63,6 +63,8 @@ CLOUD_ORDER = [1, 2, 18, 5, 23, 17, 9, 7, 3, 4, 6, 8, 10, 11, 12, 14, 15, 16, 19
 
 
 def effect_name(key):
+    if key == "boyama":
+        return "Custom (per-key colour)"
     if key in EFFECTS_EN:
         return EFFECTS_EN[key][0]
     if key in AKKO:

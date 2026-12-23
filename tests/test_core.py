@@ -86,7 +86,7 @@ def test_per_effect_speed_and_resets(tmp_path):
     assert all(v == 6 for v in fake.frames[-1])                                                # bütün tuşlar yanık
     c.update({"effect": "renk_dongusu"})
     time.sleep(0.3)
-    assert fake.ledparam == [21, 4, 4, 7, 0, 0, 0] and len(fake.live) > 3     # hızlı renk komutuyla döngü
+    assert fake.ledparam[:4] == [3, 2, 4, 7] and not fake.live     # klavyenin Neon modu (mod 21 akışı titriyordu)
     c.update({"effect": "dalga"})
     c.change({"per": {"dalga": {"speed": 2.0, "intensity": 0.5}}})
     c.update({"effect": "ates"})
@@ -301,7 +301,10 @@ def test_akko_preview_and_live_breathing(tmp_path):
     c = Controller(e, str(tmp_path / "a.json"))
     c.update({"effect": "nefes"})
     time.sleep(0.6)
-    assert e.pixels is None and fake.ledparam[0] == 21 and len(set(fake.live[-15:])) > 3
+    n = len(fake.live)
+    assert e.pixels is not None and fake.ledparam == [2, 2, 4, 0x08, 0x18, 0xD6, 0xE0]   # klavyenin Breath modu
+    time.sleep(0.3)
+    assert len(fake.live) == n                                     # 0x0E akışı yok
     e.stop()
 
 

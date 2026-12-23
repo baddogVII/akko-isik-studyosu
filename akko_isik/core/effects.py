@@ -393,9 +393,12 @@ class KumSaati(Effect):
 
 
 class RenkDongusu(Effect):
-    """Bütün klavye yumuşakça renkten renge geçer (hızlı renk komutuyla)."""
-    LIVE = True
+    """Bütün klavye yumuşakça renkten renge geçer. Klavyenin kendi Neon modu (3) çizer: mod 21 + 0x0E akışı
+    gerçek klavyede titredi ve tuş basımından etkilendi (Aralık 2026)."""
     COLORS = "none"
+
+    def firmware(self):
+        return (3, 0)
 
     def frame(self, t, dt):
         return [float(MAXLV)] * COLS
@@ -420,9 +423,12 @@ class Gokkusagi(Effect):
 
 
 class Nefes(Effect):
-    """Bütün klavye yavaşça aydınlanıp kararır (hızlı renk komutuyla)."""
-    LIVE = True
+    """Bütün klavye yavaşça aydınlanıp kararır. Klavyenin kendi Breath modu (2) çizer (seçilen renk ya da Işıltı:
+    her nefeste başka renk); mod 21 + 0x0E akışı gerçek klavyede titredi ve tuş basımından etkilendi (Aralık 2026)."""
     COLORS = "live"
+
+    def firmware(self):
+        return (2, 0)
     PERIOD = 4.0
 
     def frame(self, t, dt):

@@ -6,7 +6,7 @@ Doğrulanmış kurallar:
 - Müzik modu (20) opt alt yarısı renk bayrağı: 0 klavyenin renkleri, 1 dönen renk döngüsü,
   2 çubuk kırmızı + çubuk dışı bütün tuşlar yeşil, 3 hep kırmızı, 4 VERİLEN RGB, 5+ hiçbir şey çizmez.
 - Müzik modu alt modları (opt üst yarısı): 0 Dik (16 sütun alttan dolar), 1 Ayrı (6 satır ortadan iki yana açılır),
-  2 Kesişme (6 satır soldan sağa dolar). Ayrıntı: notlar/klavye_bulgulari.md
+  2 Kesişme (6 satır soldan sağa dolar). Ayrıntı: .claude/notlar/klavye_bulgulari.md
 - Eski ayarın bayrağını taşımak çubukları görünmez yapar: music_params() kullan.
 """
 import threading
@@ -20,7 +20,7 @@ OPT_DIK, OPT_AYRI, OPT_KESISME = 0, 1, 2
 FLAG_PALETTE, FLAG_CYCLE, FLAG_REDGREEN, FLAG_COLOR = 0, 1, 2, 4
 CYCLE = "cycle"            # set_color(CYCLE): klavyenin kendi dönen renk döngüsü (bayrak 1)
 FALLBACK_PARAMS = [MODE_SPRING, 3, 4, 0x17, 255, 255, 255]     # fabrika efekti (Spring)
-# Klavyeye giden her paketin ilk baytı bu listedeyse gönderilmez (notlar/klavye_bulgulari.md, 23 Aralık 2026).
+# Klavyeye giden her paketin ilk baytı bu listedeyse gönderilmez (.claude/notlar/klavye_bulgulari.md, 23 Aralık 2026).
 # 0x02 fabrika sıfırlama; 0x7F/0xAC/0x2C/0x30/0x12/0x0F tehlikeli ya da bilinmeyen; 0x0A/0x06/0x0B biçimi çözülmedi;
 # 0x05/0x09/0x10/0x13/0x15/0x16 (profil, tuş ataması, makro) klavyede denenene kadar kapalı.
 NEVER_SEND = frozenset({0x02, 0x05, 0x06, 0x09, 0x0A, 0x0B, 0x0F, 0x10, 0x12, 0x13, 0x15, 0x16,
@@ -125,12 +125,15 @@ class Keyboard:
         self._hb = 0.0
         self.lock = threading.Lock()
         self.keep_on_exit = False              # boyanan desen gösteriliyorsa çıkışta eski ayara dönülmez
+        self.info = None                       # klavyenin kimlik bilgisi: {"vid", "pid", "device_id", "usb_rev"}
+        self._usb = {}
 
     def _open(self):
         for d in self.hid.enumerate(VID, PID):
             if d["usage_page"] == USAGE_PAGE and d["usage"] == USAGE:
                 dev = self.hid.device()
                 dev.open_path(d["path"])
+                self._usb = d
                 return dev
         return None
 
@@ -187,6 +190,8 @@ class Keyboard:
             if cur is None:
                 self._drop()
                 return False
+            if self.info is None:
+                self.info = self._read_info()
             if self.saved is None:
                 ours = cur[0] in (MODE_MUSIC1, MODE_MUSIC2) and list(cur[1:3]) == [4, 4]
                 # bizim müzik ayarımız (önceki oturum çökmüş) ya da geçersiz bir mod (ör. eski mod 25 denemesi):
@@ -200,6 +205,16 @@ class Keyboard:
             ok = self._write(self.params)
             time.sleep(0.2)
             return ok
+
+    def _read_info(self):
+        """Kimlik bilgisi. 0x8F (GET_INFOR) yalnızca okuma: yanıt '8F 8D 04 …', cihaz kimliği küçük uçlu (1165)."""
+        rev = self._usb.get("release_number")
+        info = {"vid": VID, "pid": PID, "device_id": None,
+                "usb_rev": rev if isinstance(rev, int) and rev > 0 else None}
+        r = self._read_ledparam(tries=2, wait=0.1, op=0x8F)
+        if r:
+            info["device_id"] = r[0] | (r[1] << 8)
+        return info
 
     def _gap_ok(self):
         return time.monotonic() - self._last_write >= self.MIN_WRITE_GAP
@@ -361,7 +376,7 @@ class FakeHid:
                     fake.ledparam = b[1:8]
                 elif b[0] == 0x08:
                     fake.sledparam = b[1:8]
-                elif b[0] in (0x87, 0x88):
+                elif b[0] in (0x87, 0x88, 0x8F):
                     fake.query = b[0]
                 elif b[0] == 0x0D:
                     fake.frames.append(b[9:25])
@@ -375,6 +390,8 @@ class FakeHid:
             def get_feature_report(self, rid, n):
                 if fake.query == 0x88:
                     return [0, 0x88] + fake.sledparam + [0] * 56
+                if fake.query == 0x8F:
+                    return [0, 0x8F, 0x8D, 0x04] + [0] * 61
                 return [0, 0x87] + fake.ledparam + [0] * 56
 
             def close(self):

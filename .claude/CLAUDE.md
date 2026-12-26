@@ -31,6 +31,9 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
   `git fetch --depth=1 origin ci-ekran && git archive FETCH_HEAD | tar -x -C <klasör>`.
 - Bu ortamdan etiket gönderimi ve uzak dal silme bağlantıda kesiliyor; etiketi CI oluşturur.
 - `gh api` ile okuma çalışır (örneğin çalışma durumu), `gh auth` yoktur.
+- Uzun Qt tek atımlık zamanlayıcıları kabadır; deneme senaryosu adımları zincirlenir (`app.py`).
+- Uygulamayla ilgisi olmayan geliştirme dosyaları `.claude/` içinde durur: bu dosya, `.claude/notlar/`
+  (klavye bulguları), `.claude/tools/` (simge üretici, CI kullanır). Kökte yalnızca uygulama ve kullanıcı belgeleri kalır.
 
 ## Ad değişikliği (Akko Işık Stüdyosu -> Eclypse RGB)
 - Uygulama adı `EclypseRGB`, eski ad `LEGACY_APP_NAME = "AkkoIsikStudyosu"` (`akko_isik/__init__.py`). Python paketi `akko_isik` kalır.
@@ -41,4 +44,7 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
   0.0.6a ve öncesi yalnızca eski adı arar. Eski kurulum kalmayınca eski ad derle.yml'den kaldırılabilir.
 - Güncelleyici iki depo adını da kabul eder (`REPOS`: `REPO` ve `REPO_NEW`). **Depo adı, kullanıcı onay vermeden
   değiştirilmez.** Ad değişince önce bu sürüm yayınlanmış olmalı; sonra `REPO` yeni ada çevrilir.
-- Uzun Qt tek atımlık zamanlayıcıları kabadır; deneme senaryosu adımları zincirlenir (`app.py`).
+- **Eski sürüm desteği 0.0.8'de biter.** 0.0.9 ve sonrasında geçiş kodu kaldırılır: `LEGACY_APP_NAME` ve onu
+  kullanan ayar kopyalama, başlangıç kaydı taşıma ve eski tek kopya kilidi; `LEGACY_ASSET`; derle.yml'deki
+  `AkkoIsikStudyosu.exe`; `REPOS` içindeki eski depo adı (depo yeniden adlandırıldıysa).
+  `test_legacy_support_ends_after_0_0_8` sürüm 0.0.9'a çıkınca bunu hatırlatır (kod kalırsa başarısız olur).

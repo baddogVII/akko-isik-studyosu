@@ -878,6 +878,9 @@ def test_update_finds_new_or_legacy_asset_name():
 
 
 def test_ci_publishes_both_exe_names():
+    import akko_isik
+    if updater.parse(akko_isik.__version__) >= updater.parse("0.0.9a"):
+        return                                         # eski ad desteği 0.0.8'de biter
     y = open(os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "derle.yml"), encoding="utf-8").read()
     for n in ("EclypseRGB.exe", "EclypseRGB.exe.sha256", "AkkoIsikStudyosu.exe", "AkkoIsikStudyosu.exe.sha256"):
         assert "dist/" + n in y
@@ -892,3 +895,22 @@ def test_settings_copied_from_legacy_folder(tmp_path, monkeypatch):
     assert os.path.basename(d) == S.APP_NAME and S.APP_NAME.startswith("EclypseRGB")
     assert '"ates"' in open(os.path.join(d, "ayarlar.json"), encoding="utf-8").read()
     assert (legacy / "ayarlar.json").exists()      # eski klasör silinmez
+
+
+def test_device_ids_read_on_connect():
+    hid = protocol.FakeHid()
+    kb = protocol.Keyboard(hid)
+    assert kb.connect()
+    assert kb.info["device_id"] == 1165 and (kb.info["vid"], kb.info["pid"]) == (0x3151, 0x4015)
+    assert 0x8F in [c[0] for c in hid.commands]
+    assert not any(c[0] in protocol.NEVER_SEND for c in hid.commands)
+
+
+def test_legacy_support_ends_after_0_0_8():
+    """Eski sürüm (Akko Işık Stüdyosu adı) desteği 0.0.8'de biter; 0.0.9 ve sonrasında geçiş kodu kaldırılmalı."""
+    import akko_isik
+    if updater.parse(akko_isik.__version__) < updater.parse("0.0.9a"):
+        return
+    root = os.path.join(os.path.dirname(__file__), "..")
+    assert not hasattr(akko_isik, "LEGACY_APP_NAME") and not hasattr(updater, "LEGACY_ASSET")
+    assert "AkkoIsikStudyosu" not in open(os.path.join(root, ".github", "workflows", "derle.yml"), encoding="utf-8").read()

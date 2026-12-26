@@ -24,6 +24,16 @@ from .widgets import BrandMark, ColorPicker, RainbowButton, ToggleSwitch, _h2, _
 
 PAGES = [("devices", "Devices", "\u25A3"), ("effects", "Effects", "\u2726"), ("profiles", "Profiles", "\u25A4"),
          ("custom", "Custom", "\u270E"), ("settings", "Settings", "\u2699")]
+def device_ids_text(info, status):
+    """Cihaz kartındaki kimlik satırı: 'ID 1165 · 3151:4015'. Demo ya da bilgi yoksa boş."""
+    if status == "demo":
+        return ""
+    if not info:
+        return ""
+    vp = "%04X:%04X" % (info["vid"], info["pid"])
+    return ("ID %d · %s" % (info["device_id"], vp)) if info.get("device_id") else vp
+
+
 STATUS_SHORT = {"bagli": ("Connected", theme.OK), "araniyor": ("Not connected", theme.WARN),
                 "durduruldu": ("Lights off", theme.MUTED), "demo": ("Demo", theme.MUTED),
                 "duraklatildi": ("Paused", theme.MUTED), "uyku": ("Asleep", theme.MUTED)}
@@ -178,6 +188,10 @@ class MainWindow(UpdateMixin, QMainWindow):
         row.addWidget(self.status_text)
         row.addStretch(1)
         dl.addLayout(row)
+        self.dev_ids = QLabel("")
+        self.dev_ids.setObjectName("telemetryValue")
+        self.dev_ids.setVisible(False)
+        dl.addWidget(self.dev_ids)
         self.power = ToggleSwitch("Lights")
         self.power.toggled.connect(lambda on: self.bridge.send(UI.SetPower(on)))
         dl.addWidget(self.power)
@@ -542,6 +556,10 @@ class MainWindow(UpdateMixin, QMainWindow):
             self.status_text.setText(text)
             self.status_text.setToolTip(UI.STATUS_EN.get(e.status, ""))
             self.dot.setStyleSheet("background:%s;border-radius:3px;" % col)
+        ids = device_ids_text(getattr(getattr(e, "kb", None), "info", None), e.status)
+        if ids != self.dev_ids.text():
+            self.dev_ids.setText(ids)
+            self.dev_ids.setVisible(bool(ids))
         if self.c.version != self._seen_version:
             self._seen_version = self.c.version
             self.refresh()

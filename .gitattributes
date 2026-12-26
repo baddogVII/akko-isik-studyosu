@@ -1,0 +1,5 @@
+# Geliştirme dosyaları: GitHub'ın "Download ZIP" kaynak arşivine girmez, dil istatistiğinde sayılmaz
+.claude/ export-ignore linguist-documentation
+.github/ export-ignore
+tests/ export-ignore linguist-documentation
+surum_notlari/ linguist-documentation

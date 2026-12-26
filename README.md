@@ -4,8 +4,8 @@
 
 *Formerly Akko Işık Stüdyosu (Akko Light Studio).*
 
-[![Latest release](https://img.shields.io/github/v/release/baddogVII/akko-isik-studyosu?include_prereleases&label=release)](https://github.com/baddogVII/akko-isik-studyosu/releases)
-[![Downloads](https://img.shields.io/github/downloads/baddogVII/akko-isik-studyosu/total)](https://github.com/baddogVII/akko-isik-studyosu/releases)
+[![Latest release](https://img.shields.io/github/v/release/baddogVII/eclypse-rgb?include_prereleases&label=release)](https://github.com/baddogVII/eclypse-rgb/releases)
+[![Downloads](https://img.shields.io/github/downloads/baddogVII/eclypse-rgb/total)](https://github.com/baddogVII/eclypse-rgb/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 
 A Windows app that drives the lighting of the **Akko 5075B Plus** keyboard (stock firmware) with live effects:
@@ -32,7 +32,7 @@ Other 5075B Plus variants (ANSI, ISO-DE, Nordic) may have different device IDs a
 Full technical details: [docs/KEYBOARD.md](docs/KEYBOARD.md).
 
 ## Installation
-1. Download the latest `EclypseRGB.exe` from the [Releases](https://github.com/baddogVII/akko-isik-studyosu/releases) page.
+1. Download the latest `EclypseRGB.exe` from the [Releases](https://github.com/baddogVII/eclypse-rgb/releases) page.
 2. Quit Akko Cloud Driver completely, including its system tray icon. Both apps cannot use the keyboard at once.
 3. Connect the keyboard with its cable and run the exe. No installation is needed.
 
@@ -74,7 +74,7 @@ Later updates come from inside the app: **Settings > Updates**.
   in Cloud Driver.
 - Settings and the log file (`log.txt`, at most 1 MB) are in `%APPDATA%\EclypseRGB`
   (settings from the old `%APPDATA%\AkkoIsikStudyosu` folder are copied there on first start).
-  Include `log.txt` when you report a problem in [Issues](https://github.com/baddogVII/akko-isik-studyosu/issues).
+  Include `log.txt` when you report a problem in [Issues](https://github.com/baddogVII/eclypse-rgb/issues).
 
 ## Development
 ```

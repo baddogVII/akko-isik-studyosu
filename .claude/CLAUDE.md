@@ -42,8 +42,8 @@ Klavye protokolü ve donanım bilgisi için `akko-5075b-plus-rgb` skill'ine baş
 - Tek kopya: uygulama eski adın kilidini de dinler; eski exe açıksa onu duraklatır (`app.py`).
 - CI her sürümde exe'yi iki adla yayınlar (`EclypseRGB.exe` ve geçiş için `AkkoIsikStudyosu.exe`, ikisinin `.sha256`'sı).
   0.0.6a ve öncesi yalnızca eski adı arar. Eski kurulum kalmayınca eski ad derle.yml'den kaldırılabilir.
-- Güncelleyici iki depo adını da kabul eder (`REPOS`: `REPO` ve `REPO_NEW`). **Depo adı, kullanıcı onay vermeden
-  değiştirilmez.** Ad değişince önce bu sürüm yayınlanmış olmalı; sonra `REPO` yeni ada çevrilir.
+- Depo `baddogVII/eclypse-rgb` olarak yeniden adlandırıldı (eski adı `akko-isik-studyosu`, GitHub yönlendirir).
+  Güncelleyici iki depo adını da kabul eder (`REPOS`: `REPO` ve `REPO_OLD`). Depo adı kullanıcı onayı olmadan değişmez.
 - **Eski sürüm desteği 0.0.8'de biter.** 0.0.9 ve sonrasında geçiş kodu kaldırılır: `LEGACY_APP_NAME` ve onu
   kullanan ayar kopyalama, başlangıç kaydı taşıma ve eski tek kopya kilidi; `LEGACY_ASSET`; derle.yml'deki
   `AkkoIsikStudyosu.exe`; `REPOS` içindeki eski depo adı (depo yeniden adlandırıldıysa).

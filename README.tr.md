@@ -4,8 +4,8 @@
 
 *Eski adı Akko Işık Stüdyosu.*
 
-[![Latest release](https://img.shields.io/github/v/release/baddogVII/akko-isik-studyosu?include_prereleases&label=release)](https://github.com/baddogVII/akko-isik-studyosu/releases)
-[![Downloads](https://img.shields.io/github/downloads/baddogVII/akko-isik-studyosu/total)](https://github.com/baddogVII/akko-isik-studyosu/releases)
+[![Latest release](https://img.shields.io/github/v/release/baddogVII/eclypse-rgb?include_prereleases&label=release)](https://github.com/baddogVII/eclypse-rgb/releases)
+[![Downloads](https://img.shields.io/github/downloads/baddogVII/eclypse-rgb/total)](https://github.com/baddogVII/eclypse-rgb/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 
 **Akko 5075B Plus** klavyenin (stok firmware) ışıklarını canlı efektlerle süren Windows uygulaması: tuşlara basınca
@@ -33,7 +33,7 @@ tepki veren efektler, kendi kendine akan animasyonlar ve klavyenin kendi bütün
 Tüm teknik bilgiler: [docs/KLAVYE.md](docs/KLAVYE.md).
 
 ## Kurulum
-1. [Sürümler](https://github.com/baddogVII/akko-isik-studyosu/releases) sayfasından en son `EclypseRGB.exe` dosyasını indirin.
+1. [Sürümler](https://github.com/baddogVII/eclypse-rgb/releases) sayfasından en son `EclypseRGB.exe` dosyasını indirin.
 2. Akko Cloud Driver'ı sistem tepsisindeki simgesi dahil tamamen kapatın. İki uygulama klavyeyi aynı anda kullanamaz.
 3. Klavyeyi kabloyla bağlayıp exe'yi çalıştırın. Kurulum gerekmez.
 
@@ -77,7 +77,7 @@ Sonraki güncellemeler uygulamanın içinden gelir: **Settings > Updates**.
   Cloud Driver'dan bir ışık modu seçin.
 - Ayarlar ve kayıt dosyası (`log.txt`, en fazla 1 MB) `%APPDATA%\EclypseRGB` klasöründedir
   (eski `%APPDATA%\AkkoIsikStudyosu` klasöründeki ayarlar ilk açılışta buraya kopyalanır).
-  [Issues](https://github.com/baddogVII/akko-isik-studyosu/issues) bölümünde sorun bildirirken `log.txt`'yi ekleyin.
+  [Issues](https://github.com/baddogVII/eclypse-rgb/issues) bölümünde sorun bildirirken `log.txt`'yi ekleyin.
 
 ## Geliştirme
 ```

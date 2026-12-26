@@ -2,7 +2,7 @@
 
 # Eclypse RGB
 
-*Formerly Akko Işık Stüdyosu (Akko Light Studio).*
+
 
 [![Latest release](https://img.shields.io/github/v/release/baddogVII/eclypse-rgb?include_prereleases&label=release)](https://github.com/baddogVII/eclypse-rgb/releases)
 [![Downloads](https://img.shields.io/github/downloads/baddogVII/eclypse-rgb/total)](https://github.com/baddogVII/eclypse-rgb/releases)

@@ -3,6 +3,13 @@
 Sürüm biçimi: `MAJOR.MINOR.PATCH` + aşama (`a` alfa, `b` beta, `rc` sürüm adayı). Örnek: `0.0.1a`.
 Düzeltme (hotfix) sürümleri aşamanın sonuna numara alır: `0.0.2a1`, `0.0.2a2`.
 
+## 0.0.7a
+- Yeni ad: Eclypse RGB. Yeni koyu, çerçevesiz, İngilizce arayüz; EclypseRGB / AkkoRGB bölümleri, Cloud Driver adları.
+- Music efekti (ekolayzır, bas vuruşu, seviye göstergesi; USB kulaklık dahil her ses çıkışı), Custom tuş boyama,
+  profiller ve tepsiden profil değiştirme, 1–4 hız/parlaklık, cihaz kimliği.
+- Breathing / Color Cycle titremesi giderildi; Simülasyon ve Deneysel kaldırıldı.
+- Ad değişikliği geçişi: ayarlar ve başlangıç kaydı taşınır, exe iki adla yayınlanır. Ayrıntılar: `surum_notlari/v0.0.7a.md`.
+
 ## 0.0.6a
 - Yan ışık ayarları; Güne Açan Çiçekler'e Sağa/Sola doğru alt modları; Işık İzi "Tuşa basınca" listesinde;
   Deneysel'e yan ışık testi.

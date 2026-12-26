@@ -1,5 +1,5 @@
 """Eclypse RGB: Akko 5075B Plus için ışık efektleri (eski adı Akko Işık Stüdyosu)."""
-__version__ = "0.0.6a"
+__version__ = "0.0.7a"
 MAIN_APP_NAME = "EclypseRGB"
 LEGACY_APP_NAME = "AkkoIsikStudyosu"       # 0.0.6a ve öncesi: ayar klasörü ve tek kopya adı
 REPO = "baddogVII/akko-isik-studyosu"       # güncellemelerin sorulduğu depo (GitHub, ad değişince eskisini yönlendirir)
@@ -16,7 +16,7 @@ except ImportError:
     CHANNEL, BUILD_REF = "kararli", ""
 
 PREVIEW = CHANNEL == "onizleme"
-PREVIEW_VERSION = "0.0.7previewbeta"     # önizleme sürümünün adı (bir sonraki sürüm + previewbeta)
+PREVIEW_VERSION = "0.0.8previewbeta"     # önizleme sürümünün adı (bir sonraki sürüm + previewbeta)
 # Önizleme kendi adıyla çalışır: ayrı ayar klasörü, ayrı tek kopya kilidi, Windows açılış kaydı yok.
 APP_NAME = MAIN_APP_NAME + ("-Onizleme" if PREVIEW else "")
 APP_BRAND, APP_TAG = "Eclypse", "RGB"

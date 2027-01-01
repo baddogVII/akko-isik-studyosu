@@ -2,17 +2,15 @@
 
 # Eclypse RGB
 
-
-
 [![Latest release](https://img.shields.io/github/v/release/baddogVII/eclypse-rgb?include_prereleases&label=release)](https://github.com/baddogVII/eclypse-rgb/releases)
 [![Downloads](https://img.shields.io/github/downloads/baddogVII/eclypse-rgb/total)](https://github.com/baddogVII/eclypse-rgb/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 
-A Windows app that drives the lighting of the **Akko 5075B Plus** keyboard (stock firmware) with live effects:
-reactive effects that follow your key presses, ambient animations, and all of the keyboard's own light modes,
-with a live on-screen preview.
+A Windows app that drives the lighting of the **Akko 5075B Plus** keyboard (stock firmware): effects that react
+to your key presses, ambient animations, music visualisation, per-key painting, profiles and all of the keyboard's
+own light modes, with a live on-screen preview.
 
-![Eclypse RGB](docs/img/ekran.png)
+![Eclypse RGB: the Rainbow effect](docs/img/ekran.png)
 
 > **Disclaimer.** Unofficial project, not affiliated with or endorsed by Akko or RongYuan. It is based on
 > reverse engineering and comes with no warranty. It never modifies the keyboard's firmware.
@@ -51,12 +49,28 @@ Later updates come from inside the app: **Settings > Updates**.
 - Screen-saver effect while the computer is idle
 - In-app updates, downloaded only from this repository's releases and checked by SHA-256 fingerprint
 
+| Music | Custom | Profiles |
+|---|---|---|
+| ![Music effect, equalizer](docs/img/muzik.png) | ![Per-key painting](docs/img/custom.png) | ![Profiles](docs/img/profiller.png) |
+
+### EclypseRGB effects
+| Group | Effects |
+|---|---|
+| Reactive (follow your key presses) | Ripple, Heatmap, Fireworks, Charge & Burst, Fountain |
+| Ambient | Rainbow, Color Cycle, Breathing, Fire, Ocean, Stacking Blocks, Scanner, Hourglass, Matrix Rain |
+| Music | Music: Equalizer, Equalizer + bass hit, Level meter |
+
+### AkkoRGB modes
+Always On, Breath, Neon, Wave, Ripple, Stars Twinkle, Steady Stream, Like Shadows, Converage, Sine Wave,
+Flowing Spring, Flowers Blooming, Laser, Peak Turn, Inclined Rain, Raindrop, Meteor, Light Trace, Aurora, Endless.
+
 ## Privacy and safety
 - **Key presses:** reactive effects need to know which key was pressed. The app only turns each key into a column
   of the keyboard drawing. Key presses are never stored, logged or sent anywhere.
 - **Network:** the only connection is to GitHub, to check for and download updates.
 - **Keyboard memory:** the keyboard stores its light mode setting in flash memory. The app writes it at most once
-  per second and only when it changes. Effects are drawn live and are not saved to the keyboard.
+  per second and only when it changes. Effects are drawn live and are not saved to the keyboard. A Custom pattern is
+  written to the keyboard only when you press *Apply to keyboard*.
 - **Firmware:** the app only sends documented lighting commands. It never sends update, erase or unknown commands.
 - **Music:** the Music effect reads a copy of what your computer plays, only while that effect is on. The sound is
   turned into 16 levels in memory and is never recorded, stored or sent anywhere.

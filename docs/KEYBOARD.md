@@ -2,7 +2,7 @@
 
 # Akko 5075B Plus (ISO UK): technical reference
 
-What we know about this keyboard's stock firmware, collected while building Eclypse RGB (formerly Akko Light Studio).
+What we know about this keyboard's stock firmware, collected while building Eclypse RGB.
 Everything marked **verified** was seen on a real keyboard. Everything else comes from Akko Cloud Driver's code,
 the official firmware file or public sources, and is marked as such.
 
@@ -70,38 +70,38 @@ The firmware file is not included in this repository. Get it from Akko.
 - **Brightness** 0–4.
 - **Option** byte: high nibble = **play mode**; low nibble = `7` **Dazzle** (the keyboard's own colours) or
   `8` single colour (the given RGB).
-  Example: Steady Stream, play mode Return, red → `07 07 02 04 18 FF 00 00`.
+  Example: Steady Stream, play mode Bounce back, red → `07 07 02 04 18 FF 00 00`.
 
 ## Light modes
 
 Firmware numbers differ from the order of Cloud Driver's list. Verified one by one with USB captures.
 
-| No. | Cloud Driver (English) | Old Turkish name (Akko Light Studio) | Play modes (option high nibble) |
-|---|---|---|---|
-| 1 | Always On | Her Zaman Açık | — |
-| 2 | Breath | Nefes | — |
-| 3 | Neon | Neon | — (speed only) |
-| 4 | Wave | Dalga | 2 Down, 3 Up (0 Right and 1 Left work but are hidden) |
-| 5 | Ripple | Dalgalanma | — (reacts to key presses) |
-| 6 | Stars twinkle | Yıldız Parıltısı | — |
-| 7 | Steady Stream | Sabit Akış | 0 Zig-zag, 1 Return |
-| 8 | Like Shadows | Gölgeler Gibi | — (reacts to key presses) |
-| 9 | Converage | Yakınlaşma | — |
-| 10 | Sine Wave | Sinüs Dalgası | — |
-| 11 | Flowing Spring | Akan Nehir | 0 Out, 1 In (factory default: `0B 03 04 17 FF FF FF`) |
-| 12 | Flowers Blooming | Güne Açan Çiçekler | 0 Right, 1 Left (hidden in Cloud Driver) |
-| 13 | User Picture | Kullanıcı Profili | — (shows the `0x0C` pattern) |
-| 14 | Laser | Lazer | — (reacts to key presses) |
-| 15 | Peak Turn | Zirve Dönüşü | 0 Anti-clockwise, 1 Clockwise |
-| 16 | Inclined rain | Eğimli Yağmur | — |
-| 17 | Raindrop | Yağmur Damlası | — |
-| 18 | Meteor | Meteor | — |
-| 19 | Light Trace | Işık İzi | — (pressed key briefly goes dark) |
-| 20 | Music Follow | Müzik Takibi 1 | 0 Upright, 1 Separate, 2 Intersect (draws `0x0D` data) |
-| 21 | Light Shadow | Işık Gölgesi | — (shows the `0x0E` colour) |
-| 22 | Music Follow | Müzik Takibi 2 | same as 20 |
-| 23 | Aurora | Kuzey Işıkları | — |
-| 24 | Endless | Sonsuz | 0 Right, 1 Left |
+| No. | Name (Cloud Driver and the app) | Play modes (option high nibble) |
+|---|---|---|
+| 1 | Always On | — |
+| 2 | Breath | — |
+| 3 | Neon | — (speed only) |
+| 4 | Wave | 2 Down, 3 Up (0 Left to right and 1 Right to left work but are hidden) |
+| 5 | Ripple | — (reacts to key presses) |
+| 6 | Stars Twinkle | — |
+| 7 | Steady Stream | 0 Zigzag, 1 Bounce back |
+| 8 | Like Shadows | — (reacts to key presses) |
+| 9 | Converage | — |
+| 10 | Sine Wave | — |
+| 11 | Flowing Spring | 0 Outward, 1 Inward (factory default: `0B 03 04 17 FF FF FF`) |
+| 12 | Flowers Blooming | 0 To the right, 1 To the left (hidden in Cloud Driver) |
+| 13 | User Picture | — (shows the `0x0C` pattern) |
+| 14 | Laser | — (reacts to key presses) |
+| 15 | Peak Turn | 0 Counter-clockwise, 1 Clockwise |
+| 16 | Inclined Rain | — |
+| 17 | Raindrop | — |
+| 18 | Meteor | — |
+| 19 | Light Trace | — (pressed key briefly goes dark) |
+| 20 | Music Follow | 0 Upright, 1 Separate, 2 Intersect (draws `0x0D` data) |
+| 21 | Light Shadow | — (shows the `0x0E` colour) |
+| 22 | Music Follow 2 | same as 20 |
+| 23 | Aurora | — |
+| 24 | Endless | 0 Right, 1 Left |
 
 Mode 25 (animation in other models) shows nothing on this keyboard.
 

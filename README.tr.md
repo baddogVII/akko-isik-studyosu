@@ -2,17 +2,15 @@
 
 # Eclypse RGB
 
-*Eski adı Akko Işık Stüdyosu.*
-
 [![Latest release](https://img.shields.io/github/v/release/baddogVII/eclypse-rgb?include_prereleases&label=release)](https://github.com/baddogVII/eclypse-rgb/releases)
 [![Downloads](https://img.shields.io/github/downloads/baddogVII/eclypse-rgb/total)](https://github.com/baddogVII/eclypse-rgb/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 
-**Akko 5075B Plus** klavyenin (stok firmware) ışıklarını canlı efektlerle süren Windows uygulaması: tuşlara basınca
-tepki veren efektler, kendi kendine akan animasyonlar ve klavyenin kendi bütün ışık modları, ekranda canlı
-önizlemeyle.
+**Akko 5075B Plus** klavyenin (stok firmware) ışıklarını süren Windows uygulaması: tuşlara basınca tepki veren
+efektler, kendi kendine akan animasyonlar, müziğe göre ışık, tuş tuş boyama, profiller ve klavyenin kendi bütün
+ışık modları, ekranda canlı önizlemeyle.
 
-![Eclypse RGB](docs/img/ekran.png)
+![Eclypse RGB: Rainbow efekti](docs/img/ekran.png)
 
 > **Uyarı.** Resmi olmayan bir projedir; Akko ya da RongYuan ile bağlantısı yoktur ve onlar tarafından
 > desteklenmez. Tersine mühendisliğe dayanır ve hiçbir garanti vermez. Klavyenin firmware'ini asla değiştirmez.
@@ -52,12 +50,28 @@ Sonraki güncellemeler uygulamanın içinden gelir: **Settings > Updates**.
 - Bilgisayar boştayken ekran koruyucu efekti
 - Uygulama içi güncelleme: yalnızca bu deponun sürümlerinden iner, SHA-256 parmak iziyle denetlenir
 
+| Music | Custom | Profiles |
+|---|---|---|
+| ![Music efekti, ekolayzır](docs/img/muzik.png) | ![Tuş tuş boyama](docs/img/custom.png) | ![Profiller](docs/img/profiller.png) |
+
+### EclypseRGB efektleri
+| Grup | Efektler |
+|---|---|
+| Reactive (tuşa basınca tepki verir) | Ripple, Heatmap, Fireworks, Charge & Burst, Fountain |
+| Ambient (kendi kendine akar) | Rainbow, Color Cycle, Breathing, Fire, Ocean, Stacking Blocks, Scanner, Hourglass, Matrix Rain |
+| Music | Music: Equalizer, Equalizer + bass hit, Level meter |
+
+### AkkoRGB modları
+Always On, Breath, Neon, Wave, Ripple, Stars Twinkle, Steady Stream, Like Shadows, Converage, Sine Wave,
+Flowing Spring, Flowers Blooming, Laser, Peak Turn, Inclined Rain, Raindrop, Meteor, Light Trace, Aurora, Endless.
+
 ## Gizlilik ve güvenlik
 - **Tuş basışları:** tepki veren efektlerin hangi tuşa basıldığını bilmesi gerekir. Uygulama her tuşu yalnızca
   klavye çizimindeki bir sütuna çevirir. Tuşlar hiçbir yere kaydedilmez ya da gönderilmez.
 - **İnternet:** tek bağlantı, güncellemeyi denetlemek ve indirmek için GitHub'dır.
 - **Klavyenin belleği:** klavye ışık modu ayarını kalıcı belleğinde tutar. Uygulama bu ayarı en fazla saniyede bir
-  ve yalnızca değiştiğinde yazar. Efektler canlı çizilir, klavyeye kaydedilmez.
+  ve yalnızca değiştiğinde yazar. Efektler canlı çizilir, klavyeye kaydedilmez. Custom boyama klavyeye yalnızca
+  *Apply to keyboard* düğmesine basınca yazılır.
 - **Firmware:** uygulama yalnızca belgelenmiş ışık komutlarını gönderir. Güncelleme, silme ya da bilinmeyen
   komutları asla göndermez.
 - **Müzik:** Müzik efekti, yalnızca o efekt açıkken bilgisayarın çaldığı sesin bir kopyasını okur. Ses bellekte 16

@@ -2,7 +2,7 @@
 
 # Akko 5075B Plus (ISO UK): teknik bilgiler
 
-Eclypse RGB'yi (eski adı Akko Işık Stüdyosu) geliştirirken bu klavyenin stok firmware'i hakkında öğrendiklerimiz.
+Eclypse RGB'yi geliştirirken bu klavyenin stok firmware'i hakkında öğrendiklerimiz.
 **Doğrulandı** yazan her şey gerçek klavyede görüldü. Geri kalanı Akko Cloud Driver'ın kodundan, resmi firmware
 dosyasından ya da herkese açık kaynaklardan geliyor ve öyle belirtildi.
 
@@ -70,48 +70,48 @@ Firmware dosyası bu depoda yok. Akko'dan alınmalı.
 
 - **Hız** 0–4, **ters**: Cloud Driver'daki en hızlı ayar (4) klavyeye 0 olarak gider.
 - **Parlaklık** 0–4.
-- **Seçenek** baytı: üst yarı = **alt mod** (Cloud Driver İngilizcesinde "play mode"); alt yarı `7` **Işıltı**
-  (klavyenin kendi renkleri, "Dazzle") ya da `8` tek renk (verilen RGB).
-  Örnek: Sabit Akış, geri dön alt modu, kırmızı → `07 07 02 04 18 FF 00 00`.
+- **Seçenek** baytı: üst yarı = **play mode**; alt yarı `7` **Dazzle** (klavyenin kendi renkleri)
+  ya da `8` tek renk (verilen RGB).
+  Örnek: Steady Stream, Bounce back, kırmızı → `07 07 02 04 18 FF 00 00`.
 
 ## Işık modları
 
 Firmware numaraları Cloud Driver'daki liste sırasıyla aynı değil. Hepsi USB kayıtlarıyla tek tek doğrulandı.
 
-| No | Cloud Driver (İngilizce) | Eski Türkçe ad (Akko Işık Stüdyosu) | Alt modlar (seçeneğin üst yarısı) |
-|---|---|---|---|
-| 1 | Always On | Her Zaman Açık | — |
-| 2 | Breath | Nefes | — |
-| 3 | Neon | Neon | — (yalnızca hız) |
-| 4 | Wave | Dalga | 2 Aşağı, 3 Yukarı (0 Sağ ve 1 Sol da çalışıyor ama gizli) |
-| 5 | Ripple | Dalgalanma | — (tuşa basınca) |
-| 6 | Stars twinkle | Yıldız Parıltısı | — |
-| 7 | Steady Stream | Sabit Akış | 0 Zikzak, 1 Geri dön |
-| 8 | Like Shadows | Gölgeler Gibi | — (tuşa basınca) |
-| 9 | Converage | Yakınlaşma | — |
-| 10 | Sine Wave | Sinüs Dalgası | — |
-| 11 | Flowing Spring | Akan Nehir | 0 Dış, 1 İç (fabrika ayarı: `0B 03 04 17 FF FF FF`) |
-| 12 | Flowers Blooming | Güne Açan Çiçekler | 0 Sağ, 1 Sol (Cloud Driver'da gizli) |
-| 13 | User Picture | Kullanıcı Profili | — (`0x0C` desenini gösterir) |
-| 14 | Laser | Lazer | — (tuşa basınca) |
-| 15 | Peak Turn | Zirve Dönüşü | 0 Saat yönünün tersine, 1 Saat yönünde |
-| 16 | Inclined rain | Eğimli Yağmur | — |
-| 17 | Raindrop | Yağmur Damlası | — |
-| 18 | Meteor | Meteor | — |
-| 19 | Light Trace | Işık İzi | — (basılan tuş kısa süre söner) |
-| 20 | Music Follow | Müzik Takibi 1 | 0 Dik, 1 Ayrı, 2 Kesişme (`0x0D` verisini çizer) |
-| 21 | Light Shadow | Işık Gölgesi | — (`0x0E` rengini gösterir) |
-| 22 | Music Follow | Müzik Takibi 2 | 20 ile aynı |
-| 23 | Aurora | Kuzey Işıkları | — |
-| 24 | Endless | Sonsuz | 0 Sağ, 1 Sol |
+| No | Ad (Cloud Driver ve uygulama) | Play mode (seçeneğin üst yarısı) |
+|---|---|---|
+| 1 | Always On | — |
+| 2 | Breath | — |
+| 3 | Neon | — (yalnızca hız) |
+| 4 | Wave | 2 Down, 3 Up (0 Left to right ve 1 Right to left de çalışıyor ama gizli) |
+| 5 | Ripple | — (tuşa basınca) |
+| 6 | Stars Twinkle | — |
+| 7 | Steady Stream | 0 Zigzag, 1 Bounce back |
+| 8 | Like Shadows | — (tuşa basınca) |
+| 9 | Converage | — |
+| 10 | Sine Wave | — |
+| 11 | Flowing Spring | 0 Outward, 1 Inward (fabrika ayarı: `0B 03 04 17 FF FF FF`) |
+| 12 | Flowers Blooming | 0 To the right, 1 To the left (Cloud Driver'da gizli) |
+| 13 | User Picture | — (`0x0C` desenini gösterir) |
+| 14 | Laser | — (tuşa basınca) |
+| 15 | Peak Turn | 0 Counter-clockwise, 1 Clockwise |
+| 16 | Inclined Rain | — |
+| 17 | Raindrop | — |
+| 18 | Meteor | — |
+| 19 | Light Trace | — (basılan tuş kısa süre söner) |
+| 20 | Music Follow | 0 Upright, 1 Separate, 2 Intersect (`0x0D` verisini çizer) |
+| 21 | Light Shadow | — (`0x0E` rengini gösterir) |
+| 22 | Music Follow 2 | 20 ile aynı |
+| 23 | Aurora | — |
+| 24 | Endless | 0 Right, 1 Left |
 
 Mod 25 (başka modellerde animasyon) bu klavyede hiçbir şey göstermiyor.
 
 ## Canlı çubuklar (`0x0D`, mod 20 ve 22)
 
-- **Dik (0, "Upright"):** bant 1–16 soldan sağa 16 sütun. Seviye *n* (0–6) en alttaki *n* satırı yakar.
-- **Ayrı (1, "Separate"):** 6 satır, satır başına 2 bant; her satır **ortadan iki yana** açılır.
-- **Kesişme (2, "Intersect"):** 6 satır, satır başına 2 bant; her bant sol kenardan `max(0, seviye − 1)` tuş yakar,
+- **Upright (0):** bant 1–16 soldan sağa 16 sütun. Seviye *n* (0–6) en alttaki *n* satırı yakar.
+- **Separate (1):** 6 satır, satır başına 2 bant; her satır **ortadan iki yana** açılır.
+- **Intersect (2):** 6 satır, satır başına 2 bant; her bant sol kenardan `max(0, seviye − 1)` tuş yakar,
   satır başına en fazla 10 tuş (Esc–F9 genişliği).
 - Seviyeleri **0–6** arasında tutun. 7–8, 6 gibi davranır; 9 ve üstü rastgele tuşları titretir (firmware sınırlamıyor).
 - Renk (seçeneğin alt yarısı), doğrulandı: `0` klavyenin renkleri, `1` renk döngüsü, `2` çubuğun içi kırmızı,
